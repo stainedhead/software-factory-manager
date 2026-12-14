@@ -59,9 +59,7 @@ Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) u
 
 Release binaries are built by [GoReleaser](.goreleaser.yaml) when a `v*` tag is pushed, and published with a `checksums.txt` file on [GitHub Releases](https://github.com/stainedhead/software-factory-manager/releases) ([latest release](https://github.com/stainedhead/software-factory-manager/releases/latest)).
 
-> **No release has been published yet.** Until the first tag is cut, install from source as described below. The links and archive names in this section apply from the first release onward.
-
-Each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `v0.1.0` gives `0.1.0`).
+Each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `v1.2.1` gives `1.2.1`).
 
 | Platform | Archive |
 |---|---|
@@ -71,7 +69,7 @@ Each release has one `.tar.gz` archive per platform. `<version>` is the tag with
 | Linux and WSL 2, ARM64 | `facman_<version>_linux_arm64.tar.gz` |
 
 ```sh
-VERSION=0.1.0                     # the release you want
+VERSION=1.2.1                     # the release you want
 OS=darwin ARCH=arm64              # darwin or linux; amd64 or arm64
 curl -LO "https://github.com/stainedhead/software-factory-manager/releases/download/v${VERSION}/facman_${VERSION}_${OS}_${ARCH}.tar.gz"
 curl -LO "https://github.com/stainedhead/software-factory-manager/releases/download/v${VERSION}/checksums.txt"
