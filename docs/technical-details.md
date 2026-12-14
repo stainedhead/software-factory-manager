@@ -135,6 +135,8 @@ Every command except `--version`, `--about` and `--help` runs the same steps thr
 
 Go 1.27 (the `go` directive in `go.mod`). Binaries are static for darwin and linux, amd64 and arm64 (`make build-all`, GoReleaser).
 
+Releases reach machines three ways, all built from the same GoReleaser archives and `checksums.txt`: `scripts/install/install.sh` (bash, needs `curl`, `tar` and `sha256sum` or `shasum`; tested by `scripts/install/install_test.go` against a fake release), the `facman` cask GoReleaser pushes to `stainedhead/homebrew-tap` (`homebrew_casks` in `.goreleaser.yaml`), and a manual download. See [.github/WORKFLOWS.md](../.github/WORKFLOWS.md#homebrew-tap).
+
 ## Acceptance evidence
 
 Each Increment 1 acceptance criterion (archived [spec.md](../specs/archive/261114-software-factory-manager/spec.md), *Acceptance Criteria*) and what proves it. The e2e tests are in `cmd/facman/` and run on Linux and macOS in CI. Every e2e test also ends with the invocation-log safety check (`testkit.UnsafeReasons`: no `--force`, `-f` or `--overwrite`, no option from data on brew, no `upgrade`/`uninstall`/`untap`/`link`, no tap-trust bypass).
