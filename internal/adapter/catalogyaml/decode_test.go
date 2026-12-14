@@ -53,6 +53,7 @@ packages:
   old:
     kind: cli
     superseded_by: zeta
+    advisory: true
     detect: { commands: [old] }
   group:
     choice:
@@ -79,6 +80,9 @@ func TestDecodeCatalog(t *testing.T) {
 	z, a, g := entries[0], entries[1], entries[3]
 	if entries[2].SupersededBy != "zeta" {
 		t.Errorf("superseded_by = %q", entries[2].SupersededBy)
+	}
+	if !entries[2].Advisory || entries[0].Advisory {
+		t.Errorf("advisory = %v, %v; want true only on old", entries[2].Advisory, entries[0].Advisory)
 	}
 	if z.Kind != catalog.KindCLI || z.Display != "Zeta" || z.VersionPolicy != catalog.PolicyTrack {
 		t.Errorf("zeta = %+v", z)

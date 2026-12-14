@@ -4,8 +4,8 @@ The catalog model, validation, per-platform install selection and profile resolu
 
 | File | Contents |
 |---|---|
-| `catalog.go` | `Entry` (with `SupersededBy` for detection-only entries such as `gemini-cli`), `Catalog`, `Profile`, `DetectSpec`, `InstallStep`, `Kind`, `BackendID`, `Provenance`, `VersionPolicy` |
-| `validate.go` | `Catalog.Validate`: every problem in one `failure.Validation` (duplicates, unknown requires/choice members/profile packages/includes, missing kind, unknown backend, `trust` other than `item`, requires and include cycles; a superseded entry must name a known replacement, have no install block and be in no profile) |
+| `catalog.go` | `Entry` (with `SupersededBy` for detection-only entries such as `gemini-cli`, and `Advisory` for report-only entries whose absence warns instead of excluding dependents, such as `native-toolchain`), `Catalog`, `Profile`, `DetectSpec`, `InstallStep`, `Kind`, `BackendID`, `Provenance`, `VersionPolicy` |
+| `validate.go` | `Catalog.Validate`: every problem in one `failure.Validation` (duplicates, unknown requires/choice members/profile packages/includes, missing kind, unknown backend, `trust` other than `item`, requires and include cycles; a superseded entry must name a known replacement, have no install block and be in no profile; an advisory entry may have only report or host-report steps) |
 | `values.go` | The value allow-lists (review FR-001a): package IDs and profile names, brew and npm IDs, taps (and tap items inside their tap), bare detect commands, the version probe program, and no control characters in any text |
 | `install.go` | `SelectInstall(entry, platform, implemented)` → `Availability` (offered / available / unavailable-here with reason and hint; WSL inheritance and host items; no-display rule) |
 | `provenance.go` | `Locations` (`{brew_prefix}`, `{npm_prefix}`, `~`), `MatchGlob` (`**`, `*`, `?`), `ProvenanceOf(entry, path, locations)`: the entry's provenance globs first, then the generic rules (Caskroom, Cellar/opt, npm global modules, nvm/fnm/asdf/volta, OS directories); used by the detectors and `adapter/fsprobe` |

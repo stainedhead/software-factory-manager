@@ -3,6 +3,7 @@ package planning
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -363,5 +364,61 @@ func TestBuildErrors(t *testing.T) {
 	}
 	if exclusions(p)["claude-code"] != plan.ExcludedUnavailableHere {
 		t.Errorf("excluded = %v", exclusions(p))
+	}
+}
+
+// An advisory dependency (the native toolchain) that is missing and only
+// reportable here never excludes the items that require it: they are
+// planned, and the plan warns once with the dependency's hint. A
+// non-advisory unavailable dependency still excludes its dependents.
+func TestBuildAdvisoryDependency(t *testing.T) {
+	report := func(id, hint string, advisory bool) catalog.Entry {
+		return catalog.Entry{ID: id, Display: "Native toolchain", Kind: catalog.KindCLI, Advisory: advisory,
+			Install: map[platform.Key][]catalog.InstallStep{platform.Darwin: {{Backend: catalog.BackendReport, Hint: hint}}}}
+	}
+	c := catalog.Catalog{APIVersion: catalog.APIVersion, Entries: []catalog.Entry{
+		report("native-toolchain", "xcode-select --install", true),
+		report("hard-dep", "install it yourself", false),
+		cli("rust", catalog.BackendBrewFormula, "native-toolchain"),
+		cli("cmake", catalog.BackendBrewFormula, "native-toolchain"),
+		cli("needs-hard", catalog.BackendBrewFormula, "hard-dep"),
+	}, Profiles: map[string]catalog.Profile{
+		"p": {Name: "p", Packages: []catalog.ProfilePackage{{ID: "rust"}, {ID: "cmake"}, {ID: "needs-hard"}}},
+	}}
+	desired, err := catalog.Resolve(c, []string{"p"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc(brewLike{}).Build(context.Background(), Input{Catalog: c, Desired: desired, Statuses: statuses(c, darwinPlat, nil), Bootstrap: brewFound})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []step{
+		{plan.ActionInstall, "rust", "brew install rust", nil},
+		{plan.ActionInstall, "cmake", "brew install cmake", nil},
+	}
+	if got := summarize(p); !slices.EqualFunc(got, want, func(a, b step) bool {
+		return a.kind == b.kind && a.pkg == b.pkg && a.argv == b.argv && slices.Equal(a.deps, b.deps)
+	}) {
+		t.Errorf("actions = %+v, want %+v", got, want)
+	}
+	if got, want := exclusions(p), map[string]plan.ExclusionReason{
+		"native-toolchain": plan.ExcludedUnavailableHere, "hard-dep": plan.ExcludedUnavailableHere, "needs-hard": plan.ExcludedDependency,
+	}; !maps.Equal(got, want) {
+		t.Errorf("excluded = %v, want %v", got, want)
+	}
+	var advisories []platform.Finding
+	for _, f := range p.Warnings {
+		if f.Code == platform.CodeAdvisoryMissing {
+			advisories = append(advisories, f)
+		}
+	}
+	if len(advisories) != 1 {
+		t.Fatalf("advisory warnings = %+v, want one", p.Warnings)
+	}
+	f := advisories[0]
+	if f.Severity != platform.SeverityWarning || f.BlocksApply || !strings.Contains(f.Message, "Native toolchain") ||
+		!strings.Contains(f.Message, "rust, cmake") || f.Fix != "xcode-select --install" {
+		t.Errorf("advisory warning = %+v", f)
 	}
 }

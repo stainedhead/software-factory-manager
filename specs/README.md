@@ -6,7 +6,11 @@ Active feature specs live here; completed ones move to `specs/archive/` (via `/a
 
 ## Active specs
 
-None. Increment 1 and its review fixes are both complete and archived under [archive/](archive/README.md). The next increment gets its own `YYMMDD-<feature>/` directory here.
+| Spec | Scope | Status |
+|---|---|---|
+| [261214-development-languages/](261214-development-languages/README.md) | Development languages, with build tools, linters and formatters, in the built-in catalog | Implemented; archive after the pull request merges |
+
+Increment 1 and its review fixes are both complete and archived under [archive/](archive/README.md).
 
 ## Archived specs
 

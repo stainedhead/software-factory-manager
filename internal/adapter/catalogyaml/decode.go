@@ -251,6 +251,8 @@ func (d *decoder) entry(id string, n *yaml.Node, path string) catalog.Entry {
 			e.Service = &catalog.ServiceSpec{Raw: d.opaque(f.value, fp)}
 		case "superseded_by":
 			e.SupersededBy = d.str(f.value, fp)
+		case "advisory":
+			e.Advisory = d.boolean(f.value, fp)
 		default:
 			d.unknown(f, path)
 		}

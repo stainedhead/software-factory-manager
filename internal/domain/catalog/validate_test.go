@@ -72,6 +72,10 @@ func TestValidateProblems(t *testing.T) {
 			c.Entries = append(c.Entries, Entry{ID: "gemini-cli", Kind: KindCLI, SupersededBy: "git",
 				Install: map[platform.Key][]InstallStep{platform.Darwin: {{Backend: BackendBrewFormula, ID: "gemini-cli"}}}})
 		}, []string{"packages.gemini-cli: a superseded entry is detection-only and must not have an install block"}},
+		{"advisory installable", func(c *Catalog) {
+			c.Entries = append(c.Entries, Entry{ID: "native-toolchain", Kind: KindCLI, Advisory: true,
+				Install: map[platform.Key][]InstallStep{platform.Darwin: {{Backend: BackendReport, Hint: "h"}}, platform.Linux: {{Backend: BackendBrewFormula, ID: "gcc"}}}})
+		}, []string{"packages.native-toolchain: an advisory entry must have only report or host-report install steps (install.linux[0] is brew-formula)"}},
 		{"superseded in profile", func(c *Catalog) {
 			c.Entries = append(c.Entries, Entry{ID: "gemini-cli", Kind: KindCLI, SupersededBy: "git"})
 			p := c.Profiles["base-dev"]

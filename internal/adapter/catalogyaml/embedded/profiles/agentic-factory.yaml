@@ -4,7 +4,7 @@
 apiVersion: facman/v1
 profile: agentic-factory
 description: Baseline for the agentic software factory
-include: [base-dev]
+include: [base-dev, dev-languages]
 packages:
   - claude-desktop
   - claude-code

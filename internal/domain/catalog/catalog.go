@@ -196,6 +196,11 @@ type Entry struct {
 	// profile may want it, and when it is found scan reports it as foreign
 	// with an info finding (Gemini CLI, superseded by Antigravity CLI).
 	SupersededBy string
+	// Advisory marks an entry facman can only report, never install (the
+	// native toolchain). When it is missing and unavailable here, the
+	// entries that require it are still planned and the plan carries one
+	// warning with its hint, instead of excluding them.
+	Advisory bool
 }
 
 // IsChoice reports whether the entry is a choice group.

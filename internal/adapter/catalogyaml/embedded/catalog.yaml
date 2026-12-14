@@ -167,6 +167,7 @@ packages:
         - backend: brew-formula
           id: hermes-agent
     version_policy: track          # brew upgrade, not `hermes update`
+    requires: [python]             # Hermes runs on Python: pulls Python (with uv and ruff) even though Python is default-off
 
   orca:
     display: Orca (agent IDE, Stably AI)
@@ -352,6 +353,7 @@ packages:
         - backend: brew-formula
           id: node@24
     satisfies_if: { min_version: "24.11" }   # any provenance at or above counts
+    requires: [pnpm, eslint, prettier]       # JavaScript's package manager, linter and formatter
 
   awscli:
     display: AWS CLI v2
@@ -572,3 +574,593 @@ packages:
       linux:
         - backend: brew-formula
           id: azure-cli
+
+  # --- Development languages (design §2b, 2026-12-14) -----------------------
+  # A language's build tools, linters and formatters are its requires, so
+  # they are planned only when the language is selected and show as
+  # "needed by <language>" on the Plan screen. Package names checked against
+  # homebrew-core and homebrew-cask on 2026-12-14.
+
+  native-toolchain:
+    display: Native toolchain (Xcode CLT / build-essential)
+    category: toolchain
+    kind: cli
+    advisory: true                # report-only: a missing toolchain warns, never blocks the languages that need it
+    detect:
+      commands: [cc]              # /usr/bin/cc is a CLT shim on macOS: run only when xcode-select -p succeeds
+      version: { cmd: [cc, --version], regex: '(\d+\.\d+\.\d+)' }
+    install:
+      darwin:
+        - backend: report
+          hint: "Install the Xcode Command Line Tools: xcode-select --install (the Homebrew installer also installs them)"
+      linux:
+        - backend: report
+          hint: "Install a C toolchain: sudo apt-get install build-essential (Debian/Ubuntu) or sudo dnf group install development-tools (Fedora)"
+
+  java:
+    display: Java (Eclipse Temurin 25 LTS)
+    category: language
+    kind: cli
+    detect:
+      commands: [java]            # /usr/bin/java is run only when a JDK is installed (it opens a dialog otherwise)
+      version: { cmd: [java, -version], regex: 'version "([^"]+)"' }
+      provenance:
+        brew-cask: "{brew_prefix}/Caskroom/temurin*/**"
+        brew: "{brew_prefix}/opt/openjdk@25/**"
+        script: "~/.sdkman/**"
+    install:
+      darwin:
+        - backend: brew-cask
+          id: temurin@25           # the cask is macOS-only (.pkg)
+      linux:
+        - backend: brew-formula
+          id: openjdk@25           # keg-only; Temurin has no Linux cask, so Linux gets Homebrew's OpenJDK 25 build
+    requires: [maven, gradle]
+
+  maven:
+    display: Apache Maven
+    category: build-tool
+    kind: cli
+    detect:
+      commands: [mvn]
+      version: { cmd: [mvn, --version], regex: 'Apache Maven (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/maven/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: maven                # depends on Homebrew's openjdk formula
+      linux:
+        - backend: brew-formula
+          id: maven
+
+  gradle:
+    display: Gradle
+    category: build-tool
+    kind: cli
+    detect:
+      commands: [gradle]           # no version probe: gradle --version starts a JVM
+      provenance:
+        brew: "{brew_prefix}/Cellar/gradle/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: gradle               # depends on Homebrew's openjdk formula
+      linux:
+        - backend: brew-formula
+          id: gradle
+
+  kotlin:
+    display: Kotlin
+    category: language
+    kind: cli
+    detect:
+      commands: [kotlinc]          # no version probe: kotlinc starts a JVM
+      provenance:
+        brew: "{brew_prefix}/Cellar/kotlin/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: kotlin
+      linux:
+        - backend: brew-formula
+          id: kotlin
+    requires: [java]
+
+  typescript:
+    display: TypeScript 7 (native tsc)
+    category: language
+    kind: cli
+    detect:
+      commands: [tsc]
+      version: { cmd: [tsc, --version], regex: 'Version (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/typescript/**"
+        npm: "{npm_prefix}/lib/node_modules/typescript/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: typescript           # 7.x: the Go-based native compiler, installed as tsc
+      linux:
+        - backend: brew-formula
+          id: typescript
+    reject_if: { version_lt: "7.0" }   # a global TypeScript 5/6 (JavaScript tsc) is not TypeScript 7
+    requires: [node]
+
+  pnpm:
+    display: pnpm
+    category: build-tool
+    kind: cli
+    detect:
+      commands: [pnpm]
+      version: { cmd: [pnpm, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/pnpm/**"
+        npm: "{npm_prefix}/lib/node_modules/pnpm/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: pnpm
+      linux:
+        - backend: brew-formula
+          id: pnpm
+
+  yarn:
+    display: Yarn (classic 1.x)
+    category: build-tool
+    kind: cli
+    detect:
+      commands: [yarn]
+      version: { cmd: [yarn, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/yarn/**"
+        npm: "{npm_prefix}/lib/node_modules/yarn/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: yarn                 # Yarn 1.22; Yarn 2+ is per project (yarn set version)
+      linux:
+        - backend: brew-formula
+          id: yarn
+
+  eslint:
+    display: ESLint
+    category: linter
+    kind: cli
+    detect:
+      commands: [eslint]
+      version: { cmd: [eslint, --version], regex: 'v?(\d+\.\d+\.\d+\S*)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/eslint/**"
+        npm: "{npm_prefix}/lib/node_modules/eslint/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: eslint               # depends on Homebrew's node formula
+      linux:
+        - backend: brew-formula
+          id: eslint
+
+  prettier:
+    display: Prettier
+    category: formatter
+    kind: cli
+    detect:
+      commands: [prettier]
+      version: { cmd: [prettier, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/prettier/**"
+        npm: "{npm_prefix}/lib/node_modules/prettier/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: prettier             # depends on Homebrew's node formula
+      linux:
+        - backend: brew-formula
+          id: prettier
+
+  go:
+    display: Go
+    category: language
+    kind: cli
+    detect:
+      commands: [go]
+      version: { cmd: [go, version], regex: 'go version go(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/go/**"
+        script: "/usr/local/go/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: go
+      linux:
+        - backend: brew-formula
+          id: go
+    requires: [golangci-lint]
+
+  golangci-lint:
+    display: golangci-lint
+    category: linter
+    kind: cli
+    detect:
+      commands: [golangci-lint]
+      version: { cmd: [golangci-lint, --version], regex: 'version v?(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/golangci-lint/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: golangci-lint
+      linux:
+        - backend: brew-formula
+          id: golangci-lint
+
+  rust:
+    display: Rust (cargo, clippy, rustfmt)
+    category: language
+    kind: cli
+    detect:
+      commands: [rustc]
+      version: { cmd: [rustc, --version], regex: 'rustc (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/rust/**"
+        script: "~/.cargo/**"      # rustup
+    install:
+      darwin:
+        - backend: brew-formula
+          id: rust                 # ships cargo, clippy and rustfmt
+      linux:
+        - backend: brew-formula
+          id: rust
+    requires: [native-toolchain]   # the linker
+
+  zig:
+    display: Zig
+    category: language
+    kind: cli
+    detect:
+      commands: [zig]
+      version: { cmd: [zig, version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/zig/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: zig                  # bundles its own clang and linker: no native toolchain needed
+      linux:
+        - backend: brew-formula
+          id: zig
+
+  dotnet-sdk:
+    display: C# (.NET SDK)
+    category: language
+    kind: cli
+    detect:
+      commands: [dotnet]
+      version: { cmd: [dotnet, --version], regex: '^(\d+\.\d+\.\d+\S*)' }
+      provenance:
+        brew-cask: "{brew_prefix}/Caskroom/dotnet-sdk/**"
+        brew: "{brew_prefix}/Cellar/dotnet/**"
+        script: "~/.dotnet/**"
+    install:
+      darwin:
+        - backend: brew-cask
+          id: dotnet-sdk           # Microsoft's signed SDK .pkg
+      linux:
+        - backend: brew-formula
+          id: dotnet               # built by Homebrew (no Linux cask)
+
+  python:
+    display: Python 3.14
+    category: language
+    kind: cli
+    detect:
+      commands: [python3]         # /usr/bin/python3 is a CLT shim on macOS
+      version: { cmd: [python3, --version], regex: 'Python (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/opt/python@3.14/**"
+        script: "~/.local/share/uv/python/**"
+        asdf: "~/.asdf/installs/python/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: python@3.14
+      linux:
+        - backend: brew-formula
+          id: python@3.14
+    requires: [uv, ruff]
+
+  ruff:
+    display: Ruff (Python linter and formatter)
+    category: linter
+    kind: cli
+    detect:
+      commands: [ruff]
+      version: { cmd: [ruff, --version], regex: 'ruff (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/ruff/**"
+        script: "~/.local/bin/ruff"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: ruff
+      linux:
+        - backend: brew-formula
+          id: ruff
+
+  carbon:
+    display: Carbon (experimental)
+    category: language
+    kind: cli
+    detect:
+      commands: [carbon]
+    install:
+      darwin:
+        - backend: report
+          hint: "Carbon is an experimental language with nightly builds only: see github.com/carbon-language/carbon-lang"
+      linux:
+        - backend: report
+          hint: "Carbon is an experimental language with nightly builds only: see github.com/carbon-language/carbon-lang"
+
+  cmake:
+    display: C++ tools (CMake)
+    category: build-tool
+    kind: cli
+    detect:
+      commands: [cmake]
+      version: { cmd: [cmake, --version], regex: 'cmake version (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/cmake/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: cmake
+      linux:
+        - backend: brew-formula
+          id: cmake
+    requires: [native-toolchain, ninja, clang-format]
+
+  ninja:
+    display: Ninja
+    category: build-tool
+    kind: cli
+    detect:
+      commands: [ninja]
+      version: { cmd: [ninja, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/ninja/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: ninja
+      linux:
+        - backend: brew-formula
+          id: ninja
+
+  clang-format:
+    display: clang-format
+    category: formatter
+    kind: cli
+    detect:
+      commands: [clang-format]
+      version: { cmd: [clang-format, --version], regex: 'clang-format version (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/clang-format/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: clang-format
+      linux:
+        - backend: brew-formula
+          id: clang-format
+
+  elixir:
+    display: Elixir (with Erlang/OTP)
+    category: language
+    kind: cli
+    detect:
+      commands: [elixir]
+      version: { cmd: [elixir, --version], regex: 'Elixir (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/elixir/**"
+        asdf: "~/.asdf/installs/elixir/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: elixir               # pulls Homebrew's erlang formula
+      linux:
+        - backend: brew-formula
+          id: elixir
+
+  deno:
+    display: Deno
+    category: language
+    kind: cli
+    detect:
+      commands: [deno]
+      version: { cmd: [deno, --version], regex: 'deno (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/deno/**"
+        script: "~/.deno/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: deno
+      linux:
+        - backend: brew-formula
+          id: deno
+
+  bun:
+    display: Bun
+    category: language
+    kind: cli
+    detect:
+      commands: [bun]
+      version: { cmd: [bun, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/bun/**"
+        script: "~/.bun/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: bun                  # homebrew-core, not the oven-sh tap
+      linux:
+        - backend: brew-formula
+          id: bun
+
+  lua:
+    display: Lua
+    category: language
+    kind: cli
+    detect:
+      commands: [lua]
+      version: { cmd: [lua, -v], regex: 'Lua (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/lua/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: lua
+      linux:
+        - backend: brew-formula
+          id: lua
+
+  mise:
+    display: mise (per-project tool versions)
+    category: version-manager
+    kind: cli
+    detect:
+      commands: [mise]
+      version: { cmd: [mise, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/mise/**"
+        script: "~/.local/bin/mise"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: mise                 # Goose is installed through mise, not as a catalog entry
+      linux:
+        - backend: brew-formula
+          id: mise
+
+  shellcheck:
+    display: ShellCheck
+    category: linter
+    kind: cli
+    detect:
+      commands: [shellcheck]
+      version: { cmd: [shellcheck, --version], regex: 'version: (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/shellcheck/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: shellcheck
+      linux:
+        - backend: brew-formula
+          id: shellcheck
+
+  shfmt:
+    display: shfmt
+    category: formatter
+    kind: cli
+    detect:
+      commands: [shfmt]
+      version: { cmd: [shfmt, --version], regex: 'v?(\d+\.\d+\.\d+\S*)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/shfmt/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: shfmt
+      linux:
+        - backend: brew-formula
+          id: shfmt
+
+  # --- Database clients (SQL and data stores) --------------------------------
+
+  psql:
+    display: PostgreSQL client (psql)
+    category: database-client
+    kind: cli
+    detect:
+      commands: [psql]
+      version: { cmd: [psql, --version], regex: 'psql \(PostgreSQL\) (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/opt/libpq/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: libpq                # client only; keg-only
+      linux:
+        - backend: brew-formula
+          id: libpq
+
+  sqlcmd:
+    display: SQL Server client (sqlcmd)
+    category: database-client
+    kind: cli
+    detect:
+      commands: [sqlcmd]
+      version: { cmd: [sqlcmd, --version], regex: 'v?(\d+\.\d+\.\d+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/sqlcmd/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: sqlcmd               # go-sqlcmd, now in homebrew-core
+      linux:
+        - backend: brew-formula
+          id: sqlcmd
+
+  mysql-client:
+    display: MySQL client (mysql)
+    category: database-client
+    kind: cli
+    detect:
+      commands: [mysql]
+      version: { cmd: [mysql, --version], regex: 'Ver (\d+\.\d+\.\d+\S*)' }
+      provenance:
+        brew: "{brew_prefix}/opt/mysql-client/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: mysql-client         # keg-only
+      linux:
+        - backend: brew-formula
+          id: mysql-client
+
+  redis-cli:
+    display: Redis client (redis-cli)
+    category: database-client
+    kind: cli
+    detect:
+      commands: [redis-cli]
+      version: { cmd: [redis-cli, --version], regex: 'redis-cli (\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/redis/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: redis                # also installs the server; facman never starts it
+      linux:
+        - backend: brew-formula
+          id: redis
+
+  mongosh:
+    display: MongoDB Shell (mongosh)
+    category: database-client
+    kind: cli
+    detect:
+      commands: [mongosh]
+      version: { cmd: [mongosh, --version], regex: '^(\S+)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/mongosh/**"
+        npm: "{npm_prefix}/lib/node_modules/@mongosh/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: mongosh
+      linux:
+        - backend: brew-formula
+          id: mongosh

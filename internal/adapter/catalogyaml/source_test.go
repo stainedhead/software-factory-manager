@@ -45,11 +45,12 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 		"hermes-agent", "orca", "t3-code", "paperclip", "git", "gh", "tmux", "visual-studio-code", "iterm2", "sqlite",
 		"node", "awscli", "uv", "jq", "ripgrep", "container-runtime", "session-manager-plugin", "gcloud-cli", "azure-cli"}
 	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli"}
-	for _, id := range append(fr040, extras...) {
+	all := append(append(append([]string{}, fr040...), extras...), languageEntries...)
+	for _, id := range all {
 		entry(t, c, id)
 	}
-	if len(c.Entries) != len(fr040)+len(extras) {
-		t.Errorf("catalog has %d entries, want %d", len(c.Entries), len(fr040)+len(extras))
+	if len(c.Entries) != len(all) {
+		t.Errorf("catalog has %d entries, want %d", len(c.Entries), len(all))
 	}
 	gemini := entry(t, c, "gemini-cli")
 	if gemini.SupersededBy != "antigravity-cli" || len(gemini.Install) != 0 || gemini.Detect.NPMPackage != "@google/gemini-cli" ||
@@ -179,7 +180,7 @@ func TestEmbeddedAvailability(t *testing.T) {
 
 func TestEmbeddedProfiles(t *testing.T) {
 	c := loadEmbedded(t)
-	if got := c.ProfileNames(); !slices.Equal(got, []string{"agentic-factory", "base-dev"}) {
+	if got := c.ProfileNames(); !slices.Equal(got, []string{"agentic-factory", "base-dev", "dev-languages"}) {
 		t.Fatalf("profiles = %v", got)
 	}
 	d, err := catalog.Resolve(c, []string{"agentic-factory"}, nil)
@@ -189,7 +190,11 @@ func TestEmbeddedProfiles(t *testing.T) {
 	baseDev := []string{"git", "gh", "tmux", "visual-studio-code", "iterm2", "sqlite", "node", "awscli"}
 	for _, id := range baseDev {
 		it, ok := d.Item(id)
-		if !ok || !it.Required || !slices.Equal(it.FromProfiles, []string{"base-dev"}) {
+		from := []string{"base-dev"}
+		if id == "node" { // JavaScript: also listed by dev-languages
+			from = append(from, "dev-languages")
+		}
+		if !ok || !it.Required || !slices.Equal(it.FromProfiles, from) {
 			t.Errorf("base-dev %s = %+v, %v", id, it, ok)
 		}
 	}
@@ -205,7 +210,7 @@ func TestEmbeddedProfiles(t *testing.T) {
 			t.Errorf("%s should be optional and off: %+v", id, it)
 		}
 	}
-	if got := len(d.SelectedIDs()); got != len(baseDev)+len(onByDefault) {
+	if got := len(d.SelectedIDs()); got != len(baseDev)+len(onByDefault)+len(languagesOn)+len(languageDeps) {
 		t.Errorf("selected %d: %v", got, d.SelectedIDs())
 	}
 
@@ -357,5 +362,97 @@ func TestLoadHonoursContext(t *testing.T) {
 	cancel()
 	if _, err := Embedded("x").Load(ctx); err == nil {
 		t.Error("want a context error")
+	}
+}
+
+// languageEntries are the development-language entries (design §2b).
+var languageEntries = []string{"native-toolchain", "java", "maven", "gradle", "kotlin", "typescript", "pnpm", "yarn",
+	"eslint", "prettier", "go", "golangci-lint", "rust", "zig", "dotnet-sdk", "python", "ruff", "carbon", "cmake", "ninja",
+	"clang-format", "elixir", "deno", "bun", "lua", "mise", "shellcheck", "shfmt", "psql", "sqlcmd", "mysql-client",
+	"redis-cli", "mongosh"}
+
+// languagesOn are on by default (node, JavaScript, is in base-dev), and
+// languageDeps are what they and hermes-agent pull in through requires.
+var (
+	languagesOn  = []string{"java", "typescript", "go", "rust"}
+	languageDeps = []string{"maven", "gradle", "pnpm", "eslint", "prettier", "golangci-lint", "native-toolchain", "python", "ruff"}
+)
+
+func TestEmbeddedLanguages(t *testing.T) {
+	c := loadEmbedded(t)
+	d, err := catalog.Resolve(c, []string{"agentic-factory"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range append([]string{"node"}, languagesOn...) {
+		if it, _ := d.Item(id); !it.Required || !it.Selected || !slices.Contains(it.FromProfiles, "dev-languages") {
+			t.Errorf("%s should be on by default from dev-languages: %+v", id, it)
+		}
+	}
+	off := []string{"kotlin", "dotnet-sdk", "zig", "carbon", "cmake", "elixir", "deno", "bun", "lua", "mise", "yarn",
+		"shellcheck", "shfmt", "psql", "sqlcmd", "mysql-client", "redis-cli", "mongosh"}
+	for _, id := range off {
+		if it, ok := d.Item(id); !ok || it.Required || it.Selected {
+			t.Errorf("%s should be optional and off: %+v", id, it)
+		}
+	}
+	// Python is off as a language but pulled in by Hermes.
+	if it, _ := d.Item("python"); it.Required || !it.Selected || !slices.Equal(it.RequiredBy, []string{"hermes-agent"}) {
+		t.Errorf("python = %+v, want optional, selected, needed by hermes-agent", it)
+	}
+	needs := map[string][]string{
+		"maven": {"java"}, "gradle": {"java"}, "pnpm": {"node"}, "eslint": {"node"}, "prettier": {"node"},
+		"golangci-lint": {"go"}, "native-toolchain": {"rust"}, "ruff": {"python"},
+	}
+	for id, by := range needs {
+		if it, _ := d.Item(id); !it.Selected || !slices.Equal(it.RequiredBy, by) {
+			t.Errorf("%s = %+v, want needed by %v", id, it, by)
+		}
+	}
+	// Linters, formatters and build tools appear only with their language.
+	for _, id := range []string{"ninja", "clang-format", "yarn"} {
+		if it, _ := d.Item(id); it.Selected {
+			t.Errorf("%s selected without its language: %+v", id, it)
+		}
+	}
+	with, err := catalog.Resolve(c, []string{"agentic-factory"}, []string{"cmake", "kotlin", "dotnet-sdk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, by := range map[string]string{"ninja": "cmake", "clang-format": "cmake", "native-toolchain": "cmake", "java": "kotlin"} {
+		if it, _ := with.Item(id); !it.Selected || !slices.Contains(it.RequiredBy, by) {
+			t.Errorf("--with %s: %s = %+v", by, id, it)
+		}
+	}
+
+	if tc := entry(t, c, "native-toolchain"); !tc.Advisory {
+		t.Error("native-toolchain must be advisory")
+	}
+	for _, p := range []platform.Platform{{OS: "darwin"}, {OS: "linux"}, {OS: "linux", WSL: true}} {
+		if a := catalog.SelectInstall(entry(t, c, "native-toolchain"), p, increment1); !a.Unavailable() || a.Hint == "" {
+			t.Errorf("native-toolchain on %s = %+v, want report-only with a hint", p.Key(), a)
+		}
+		if a := catalog.SelectInstall(entry(t, c, "carbon"), p, increment1); !a.Unavailable() || !strings.Contains(a.Hint, "experimental") {
+			t.Errorf("carbon on %s = %+v, want report-only, marked experimental", p.Key(), a)
+		}
+	}
+	steps := map[string][2]string{ // id -> darwin, linux install ids
+		"java": {"temurin@25", "openjdk@25"}, "typescript": {"typescript", "typescript"}, "dotnet-sdk": {"dotnet-sdk", "dotnet"},
+		"python": {"python@3.14", "python@3.14"}, "psql": {"libpq", "libpq"}, "redis-cli": {"redis", "redis"},
+	}
+	for id, want := range steps {
+		e := entry(t, c, id)
+		if got := [2]string{e.Install[platform.Darwin][0].ID, e.Install[platform.Linux][0].ID}; got != want {
+			t.Errorf("%s installs %v, want %v", id, got, want)
+		}
+	}
+	if j := entry(t, c, "java").Install[platform.Darwin][0]; j.Backend != catalog.BackendBrewCask {
+		t.Errorf("java on darwin = %+v, want the temurin cask", j)
+	}
+	if ts := entry(t, c, "typescript"); ts.RejectIf == nil || ts.RejectIf.VersionLT != "7.0" {
+		t.Errorf("typescript reject_if = %+v, want below 7.0 rejected", ts.RejectIf)
+	}
+	if _, ok := c.Entry("goose"); ok {
+		t.Error("goose is installed through mise, not a catalog entry")
 	}
 }

@@ -141,6 +141,10 @@ const (
 	// CodeHomebrewCaskOpts is a warning: the inherited HOMEBREW_CASK_OPTS
 	// contains --no-quarantine (review FR-013).
 	CodeHomebrewCaskOpts = "homebrew-cask-opts"
+	// CodeAdvisoryMissing is a plan warning: an advisory entry (the native
+	// toolchain) is missing and facman cannot install it here, but selected
+	// items need it to build.
+	CodeAdvisoryMissing = "advisory-missing"
 )
 
 // Finding is one bootstrap or doctor observation.

@@ -122,7 +122,31 @@ Gemini CLI (`gemini-cli`) is in the catalog for detection only. It is superseded
 
 | Tool | Catalog ID | Install source | Selection |
 |---|---|---|---|
-| Node.js (LTS 24) | `node` | Formula `node@24`; a Node from nvm, fnm, asdf or Volta at 24.11 or newer also satisfies it | Default |
+| Node.js (LTS 24) | `node` | Formula `node@24`; a Node from nvm, fnm, asdf or Volta at 24.11 or newer also satisfies it. It is also the JavaScript language entry | Default |
+
+### Development languages
+
+The `dev-languages` profile, which `agentic-factory` includes. A language's build tools, linters and formatters are planned only when the language is selected, and the Plan screen shows them as "needed by" it. Details and gotchas are in [Development languages](user-docs/development-languages.md).
+
+| Language | Catalog ID | Install source | Also installs | Selection |
+|---|---|---|---|---|
+| Java (Eclipse Temurin 25) | `java` | Cask `temurin@25`; Linux gets formula `openjdk@25` | Maven, Gradle | Default |
+| JavaScript | `node` | Formula `node@24` (npm included) | pnpm, ESLint, Prettier | Default |
+| TypeScript 7 | `typescript` | Formula `typescript` (native `tsc`) | Node | Default |
+| Go | `go` | Formula `go` | golangci-lint | Default |
+| Rust | `rust` | Formula `rust` (cargo, clippy, rustfmt) | native toolchain | Default |
+| Kotlin | `kotlin` | Formula `kotlin` | Java | *Optional* |
+| C# (.NET SDK) | `dotnet-sdk` | Cask `dotnet-sdk`; Linux gets formula `dotnet` | | *Optional* |
+| Zig | `zig` | Formula `zig` | | *Optional* |
+| Python 3.14 | `python` | Formula `python@3.14` | uv, Ruff | *Optional* (on with Hermes Agent) |
+| Carbon (experimental) | `carbon` | Reported only: nightly builds, no package | | *Optional* |
+| C++ tools | `cmake` | Formula `cmake` | Ninja, clang-format, native toolchain | *Optional* |
+| Elixir, Deno, Bun, Lua | `elixir`, `deno`, `bun`, `lua` | Formulae | | *Optional* |
+| mise (tool versions; installs Goose) | `mise` | Formula `mise` | | *Optional* |
+| Yarn classic, ShellCheck, shfmt | `yarn`, `shellcheck`, `shfmt` | Formulae | | *Optional* |
+| PostgreSQL, SQL Server, MySQL, Redis and MongoDB clients | `psql`, `sqlcmd`, `mysql-client`, `redis-cli`, `mongosh` | Formulae `libpq`, `sqlcmd`, `mysql-client`, `redis`, `mongosh` | | *Optional* |
+
+The native toolchain (`native-toolchain`: Xcode Command Line Tools, or `build-essential` on Linux) cannot be installed through Homebrew. When it is missing, the plan warns with the command to run and still installs the languages that need it.
 
 ### Cloud
 

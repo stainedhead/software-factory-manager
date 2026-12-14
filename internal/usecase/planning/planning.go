@@ -81,7 +81,7 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		if !ok || !st.Offered {
 			continue
 		}
-		if dep, r := excludedDep(e, reasons); dep != "" {
+		if dep, r := excludedDep(in.Catalog, e, reasons); dep != "" {
 			exclude(id, plan.ExcludedDependency, fmt.Sprintf("depends on %s (%s)", dep, r))
 			continue
 		}
@@ -146,6 +146,8 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		}
 		installID[g.pkg] = prev
 	}
+
+	p.Warnings = append(p.Warnings, advisoryWarnings(in, p)...)
 
 	absent := func(id string) bool {
 		if id == plan.HomebrewPackageID {
@@ -232,13 +234,64 @@ func presentMember(group catalog.Entry, statuses map[string]ownership.PackageSta
 	return ""
 }
 
-func excludedDep(e catalog.Entry, reasons map[string]plan.ExclusionReason) (string, plan.ExclusionReason) {
+// excludedDep returns the first excluded dependency of e. An advisory
+// dependency that is only unavailable here does not count: its dependents
+// are planned and advisoryWarnings says what is missing.
+func excludedDep(c catalog.Catalog, e catalog.Entry, reasons map[string]plan.ExclusionReason) (string, plan.ExclusionReason) {
 	for _, r := range e.Requires {
-		if reason, ok := reasons[r.Package]; ok {
-			return r.Package, reason
+		reason, ok := reasons[r.Package]
+		if !ok {
+			continue
 		}
+		if dep, _ := c.Entry(r.Package); dep.Advisory && reason == plan.ExcludedUnavailableHere {
+			continue
+		}
+		return r.Package, reason
 	}
 	return "", ""
+}
+
+// advisoryWarnings returns one warning per advisory entry that was
+// excluded as unavailable here while planned items require it.
+func advisoryWarnings(in Input, p plan.Plan) []platform.Finding {
+	planned := map[string]bool{}
+	for _, a := range p.Actions {
+		planned[a.PackageID] = true
+	}
+	var out []platform.Finding
+	for _, ex := range p.Excluded {
+		dep, ok := in.Catalog.Entry(ex.PackageID)
+		if !ok || !dep.Advisory || ex.Reason != plan.ExcludedUnavailableHere {
+			continue
+		}
+		var needers []string
+		for _, e := range in.Catalog.Entries {
+			if !planned[e.ID] {
+				continue
+			}
+			for _, r := range e.Requires {
+				if r.Package == dep.ID {
+					needers = append(needers, e.ID)
+					break
+				}
+			}
+		}
+		if len(needers) == 0 {
+			continue
+		}
+		name := dep.Display
+		if name == "" {
+			name = dep.ID
+		}
+		hint := in.Statuses[dep.ID].Hint
+		if hint == "" {
+			hint = ex.Detail
+		}
+		out = append(out, platform.Finding{Code: platform.CodeAdvisoryMissing, Severity: platform.SeverityWarning,
+			Message: fmt.Sprintf("%s is missing and facman cannot install it; %s need it to build", name, strings.Join(needers, ", ")),
+			Fix:     hint})
+	}
+	return out
 }
 
 func conflictDetail(c *plan.Conflict) string {

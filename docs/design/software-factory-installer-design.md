@@ -1,6 +1,8 @@
-# Software Factory Installer: Design (v0.4 draft)
+# Software Factory Installer: Design (v0.5 draft)
 
-*Status: draft v0.4 for review by J · 2026-11-14 · Binary name: `facman` (J, 2026-11-14)*
+*Status: draft v0.5 for review by J · 2026-12-14 · Binary name: `facman` (J, 2026-11-14)*
+
+*v0.5 changes (J, 2026-12-14): development languages join the catalog in a new `dev-languages` profile, included by `agentic-factory` (§2b). On by default: Java (Eclipse Temurin), JavaScript (Node 24 and npm), TypeScript 7, Go and Rust. Off by default: Kotlin, C# (.NET SDK), Zig, Python, Carbon (experimental, report-only), C++ tools (CMake, Ninja), Elixir, Deno, Bun, Lua, mise, Yarn, ShellCheck, shfmt, and the database clients psql, sqlcmd, mysql, redis-cli and mongosh (SQLite, git and gh stay on in `base-dev`). A language's build tools, linters and formatters are its `requires`, so they are planned only when it is selected. A new `advisory` entry flag lets the native toolchain warn instead of blocking (§5). Selecting Hermes Agent pulls in Python. Goose is installed through mise and is not a catalog entry.*
 
 *v0.4 changes (Increment 1 build, 2026-11-14): points the design left open are now settled by the shipped code. The Homebrew installer runs without `NONINTERACTIVE=1` (§4a). `node@24` is never force-linked: its keg `bin` goes first on children's PATH, and the Summary prints the profile line (§2 row 15, §4a). Linux and WSL state lives under `${XDG_STATE_HOME:-~/.local/state}/facman/`, next to `facman.lock` and `logs/` (§6). The TUI is Bubble Tea v2 and Lip Gloss v2 without `bubbles` or `huh` (§8). The `-cl` short-flag normalizer (option A) is in place (§7a). Profile union with conflicting pins is exit 3 (§12 Q9). What Increment 1 actually ships is in [product-details.md](../product-details.md); the decisions are in the [ADR](../architecture-decision-record.md).*
 
@@ -64,7 +66,7 @@ Researched 2026-11-14. "Cask" means a Homebrew cask (GUI app or prebuilt binary)
 
 ### Implicit dependencies the manifest must model
 
-- **Xcode Command Line Tools.** Homebrew needs them. They are a bootstrap prerequisite and may need a GUI click or `softwareupdate`.
+- **Xcode Command Line Tools.** Homebrew needs them. They are a bootstrap prerequisite and may need a GUI click or `softwareupdate`. Since v0.5 they are also the `native-toolchain` catalog entry (§2b), which Rust and the C++ tools require.
 - **Homebrew itself.** Checked and installed by the startup bootstrap (§4a). Note the prefix: `/opt/homebrew` on Apple Silicon, `/usr/local` on Intel, `/home/linuxbrew/.linuxbrew` on Linux and WSL.
 - **Node.js** is now an explicit catalog entry (row 15) rather than an implicit dependency. It is needed by Paperclip and by any npm fallback path. Paperclip's ≥ 24.11 requirement sets the floor. If the developer already has Node through nvm, fnm, asdf or Volta, `facman` must detect it and respect it rather than install a second Node (Q5).
 - **Tap** `stablyai/orca` for Orca.
@@ -114,6 +116,45 @@ J's direction (2026-11-14) is to use Homebrew everywhere. Homebrew on Linux is T
 - **WSL filesystem.** Keep `facman` state and Homebrew on the Linux filesystem, never under `/mnt/c`, for performance and permission correctness.
 - **Homebrew 6 tap trust.** Third-party taps such as `stablyai/orca` need explicit trust. `facman` trusts only the specific item it installs, with consent, and records it in the inventory, on every platform (§3b).
 - **git and sqlite on Linux**: the distro copies (`/usr/bin/git`, `/usr/bin/sqlite3`) count as "present (OS)", just like Apple's on macOS. There is no CLT-shim problem on Linux.
+
+---
+
+## 2b. Development languages (J, 2026-12-14)
+
+J found that the first build installed no languages. They live in a new profile, `dev-languages`, which `agentic-factory` includes. Each language's companions (build tools, linters, formatters, the native toolchain) are its `requires`, so they appear on the Plan screen as "needed by <language>" only when the language is selected, and they are installed only after consent like everything else. Package names were checked against homebrew-core, homebrew-cask and the npm registry on 2026-12-14.
+
+| Language | Catalog ID | Install (macOS / Linux) | Pulls in | Default |
+|---|---|---|---|---|
+| Java | `java` | Cask `temurin@25` / formula `openjdk@25` (keg-only) | `maven`, `gradle` | On |
+| JavaScript | `node` (base-dev) | Formula `node@24` (npm included) | `pnpm`, `eslint`, `prettier` | On |
+| TypeScript 7 | `typescript` | Formula `typescript` (7.x, the Go-based native `tsc`) | `node` | On |
+| Go | `go` | Formula `go` | `golangci-lint` | On |
+| Rust | `rust` | Formula `rust` (ships cargo, clippy and rustfmt) | `native-toolchain` | On |
+| Kotlin | `kotlin` | Formula `kotlin` | `java` | Off |
+| C# | `dotnet-sdk` | Cask `dotnet-sdk` / formula `dotnet` | (the SDK is the entry) | Off |
+| Zig | `zig` | Formula `zig` | none: Zig bundles its own clang and linker | Off |
+| Python | `python` | Formula `python@3.14` | `uv`, `ruff` | Off, but pulled in by `hermes-agent` |
+| Carbon | `carbon` | Report-only: experimental, nightly builds only | | Off |
+| C++ tools | `cmake` | Formula `cmake` | `ninja`, `clang-format`, `native-toolchain` | Off |
+| Elixir | `elixir` | Formula `elixir` (brings `erlang`) | | Off |
+| Deno, Bun, Lua | `deno`, `bun`, `lua` | Formulae of the same names (`bun` is now in homebrew-core) | | Off |
+| mise | `mise` | Formula `mise` | | Off |
+| Yarn | `yarn` | Formula `yarn` (classic 1.x; Yarn 2+ is set per project) | | Off |
+| Shell linting | `shellcheck`, `shfmt` | Formulae of the same names | | Off |
+| SQL and data-store clients | `psql`, `sqlcmd`, `mysql-client`, `redis-cli`, `mongosh` | Formulae `libpq` (keg-only), `sqlcmd`, `mysql-client` (keg-only), `redis`, `mongosh` | | Off |
+| SQLite, git, GitHub CLI | `sqlite`, `git`, `gh` (base-dev) | Formulae | | On (unchanged) |
+
+Decisions and gotchas:
+
+- **TypeScript 7 is the `typescript` package now.** TypeScript 7.0 shipped as the Go-based compiler under the normal name: npm `typescript` is 7.0.2 and the Homebrew formula builds the native `tsc`. The `@typescript/native-preview` (`tsgo`) package stopped at its July 2026 dev build. The entry has `reject_if: {version_lt: "7.0"}`, so a global TypeScript 5 or 6 is not taken for TypeScript 7.
+- **Temurin is macOS-only in Homebrew.** The `temurin@25` cask is a `.pkg` with `depends_on :macos`. Linux and WSL get Homebrew's `openjdk@25`, the same Java 25 LTS line but not the Adoptium build. Teams that need Temurin on Linux can point a custom catalog at a `report` step for Adoptium's apt repository.
+- **A second JDK and a second Node can appear in the Cellar.** The `maven`, `gradle` and `kotlin` formulae depend on Homebrew's `openjdk`, and `eslint`, `prettier` and `mongosh` on Homebrew's `node`. Homebrew installs those itself. `facman` still manages only its own entries (`java`, `node`).
+- **The native toolchain is advisory.** `native-toolchain` detects `cc` and can only be reported: `xcode-select --install` on macOS, `build-essential` or `development-tools` on Linux. It has `advisory: true`, so when it is missing the languages that require it are still installed, and the plan shows one warning with the hint. Rust installs fine without a linker; it needs one only to build. On a fresh Mac the Homebrew installer (step 1) installs the CLT anyway, and on Linux Homebrew itself requires a compiler (§4a).
+- **macOS stubs are never run blindly.** `/usr/bin/cc`, `c++`, `clang`, `clang++`, `make` and `python3` are CLT shims like `/usr/bin/git`, so they are probed only when `xcode-select -p` succeeds. `/usr/bin/java` and `javac` open an "install a JDK" dialog when no JDK exists, so they are probed only when `/Library/Java/JavaVirtualMachines` holds a `.jdk`.
+- **Python is off as a language, on for Hermes.** `hermes-agent` requires `python`, so the default profile installs Python 3.14 with `uv` and `ruff` as "needed by hermes-agent". The `hermes-agent` formula already depends on `python@3.14`, so this is the same interpreter.
+- **Goose is not a catalog entry.** J installs it with mise. Add `mise` (`--with mise`) and pin Goose and other per-factory tool versions in the factory's `mise.toml`.
+- **Build tools and linters cannot be unticked one by one.** They are hard `requires` of their language. Untick the language instead. A softer "companion" relation (on by default, untickable) is a possible later change (Q15).
+- **npm-only tools wait for Increment 2.** Every entry above has a Homebrew path today, so nothing in this section depends on the npm backend.
 
 ---
 
@@ -446,6 +487,8 @@ policy:
 ```
 
 The catalog and profiles live in **one git repo** owned by the platform team. `facman` pulls a tagged release of that repo, verifying the signed tag or a checksum, so lab changes go through pull request review. That is also the natural teaching artifact for agentic practice.
+
+**`advisory` entries (v0.5).** An entry marked `advisory: true` may have only `report` or `host-report` install steps. When it is missing, the entries that require it are planned anyway, and the plan carries one `advisory-missing` warning naming them with the entry's hint. A non-advisory requirement that is unavailable still excludes its dependents. The native toolchain is the only advisory entry (§2b).
 
 ---
 
@@ -921,6 +964,8 @@ Distribution: a signed and notarized universal macOS binary on GitHub Releases, 
 12. **Linux desktops.** Are there Linux desktop machines (not just headless boxes) in the lab? If so, VS Code and Claude desktop would need an apt/dnf or Flatpak backend, because Homebrew has no Linux casks for them.
 13. **Config lists and the catalog.** Should a configuration list pin the catalog by git tag (current design), or embed a full snapshot of the catalog entries it uses so it is completely self-contained?
 14. **Suppression scope.** `--no-paperclip` is a per-run switch. Should there also be a persistent setting (for example `suppress: [paperclip]` in a user or factory config), and should it generalize to `--no-<package>` / `--skip <id>` for any optional package? Also confirm the two defaults chosen above: with `-cl`, the flag overrides a listed Paperclip with a warning (not an error), and an already-installed Paperclip is left untouched rather than removed.
+
+15. **Language companions.** A language's build tools, linters and formatters are hard requirements today (§2b), so a developer cannot keep Java but skip Gradle. Should they become untickable companions that start ticked? Also: is Homebrew's `openjdk@25` acceptable for Java on Linux, or should Linux report Adoptium's Temurin repository instead?
 
 ## 13. Install and usage (draft README content)
 
