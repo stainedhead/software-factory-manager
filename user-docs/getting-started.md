@@ -11,35 +11,67 @@ This guide takes you from a clone of the repository to a machine with the agenti
 | macOS (Apple silicon or Intel), Linux (amd64 or arm64), or WSL 2 | macOS is the primary target. On Linux, GUI apps (casks) are offered only when a display is present. On WSL, Windows GUI apps are reported with their `winget` command for you to run on the Windows side. |
 | A normal user account | `facman` refuses to run as root (exit 4), as Homebrew does. It asks for `sudo` itself only for steps that need it, by handing the terminal to that command. |
 | Homebrew (optional) | If Homebrew is missing, `apply` and the TUI offer to install it as the first step of the plan. On Linux, Homebrew is found at `/home/linuxbrew/.linuxbrew` even when it is not on `PATH`. |
-| Go 1.27 or later | Only for building from source, which is the way to get `facman` until the first tagged release. |
+| Go 1.27 or later | Only for building from source. Release binaries need nothing. |
 | Xcode Command Line Tools (macOS) | Homebrew needs them. `facman` reports when they are missing. |
 
 ## 2. Get `facman`
 
-Build from source. `make build` produces one static binary with no runtime dependencies:
+Pick one of four ways. Each gives the same static binary with no runtime dependencies. The [root README](../README.md#install) has the archive names and checksum steps in full.
+
+### Install script (recommended)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/stainedhead/software-factory-manager/main/scripts/install/install.sh | bash
+facman --version      # facman <version> (Agentic Software Factory Manager)
+```
+
+The script picks the archive for your OS (macOS or Linux, WSL 2 included) and CPU (amd64 or arm64; the native build on Apple silicon, even under Rosetta), downloads it from the latest GitHub release, checks its SHA-256 against the release's `checksums.txt`, and installs `facman` into `~/.local/bin`. It never needs root, and it stops before installing anything if the checksum does not match.
+
+| You want | Run |
+|---|---|
+| A specific release | `bash install.sh --version 1.2.1` (or `FACMAN_VERSION=1.2.1`) |
+| Another directory | `bash install.sh --dir ~/bin` (or `FACMAN_INSTALL_DIR`) |
+| `/usr/local/bin` | `bash install.sh --dir /usr/local/bin --sudo`: `sudo` runs only for the copy. Without `--sudo`, a directory you cannot write to is an error. |
+| Options through the pipe | `curl -fsSL <url> \| bash -s -- --version 1.2.1` |
+| To read the script first | `curl -fsSLO <url>`, read `install.sh`, then `bash install.sh` |
+
+If `~/.local/bin` is not on your `PATH`, the script prints the `export PATH=…` line to add to your shell profile. On a build image, pin `--version` so the tool is as repeatable as the configuration list.
+
+### Homebrew
+
+> **Pending:** the tap (`stainedhead/homebrew-tap`) is not published yet. Until the first release after it is set up, use the install script.
+
+```sh
+brew install --cask stainedhead/tap/facman
+brew upgrade --cask facman
+```
+
+Naming the cask in full trusts only that item under Homebrew 6 tap trust; never trust the whole tap for it. The cask removes the macOS quarantine attribute after install. On Linux, `brew install --cask` needs a Homebrew with Linux cask support; if it fails, use the install script.
+
+### Download an archive by hand
+
+Download `facman_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from the [releases page](https://github.com/stainedhead/software-factory-manager/releases), verify with `shasum -a 256 --ignore-missing -c checksums.txt` (Linux: `sha256sum`), extract `facman` and copy it onto your `PATH`.
+
+**macOS: a binary downloaded by a web browser will not open.** `facman` is not yet signed or notarized by Apple, and browsers mark downloads with the `com.apple.quarantine` attribute, so Gatekeeper refuses to run it ("cannot be opened because the developer cannot be verified"). `curl`, `wget`, the install script and Homebrew do not have this problem. After verifying the checksum, clear the attribute on the extracted binary:
+
+```sh
+xattr -d com.apple.quarantine facman
+```
+
+Do not turn Gatekeeper off, and do not clear the attribute recursively on folders you did not check.
+
+### Build from source
 
 ```sh
 git clone https://github.com/stainedhead/software-factory-manager.git
 cd software-factory-manager
 make build
-bin/facman --version      # facman <version> (Agentic Software Factory Manager)
+bin/facman --version
 ```
 
-Copy `bin/facman` anywhere on your `PATH`, for example `~/.local/bin` or `/usr/local/bin`. To build for every supported platform at once, run `make build-all`. It writes `bin/<os>-<arch>/facman` for darwin and linux, amd64 and arm64.
+Copy `bin/facman` anywhere on your `PATH`. To build for every supported platform at once, run `make build-all`. It writes `bin/<os>-<arch>/facman` for darwin and linux, amd64 and arm64.
 
-You can also run straight from the source tree without building:
-
-```sh
-go run ./cmd/facman scan
-```
-
-Or install into `$(go env GOPATH)/bin`:
-
-```sh
-go install github.com/stainedhead/software-factory-manager/cmd/facman@latest
-```
-
-Binaries built with `go run` and `go install` report the version `dev`. Tagged releases will publish binaries and checksums on GitHub Releases. None has been cut yet.
+You can also run straight from the source tree without building (`go run ./cmd/facman scan`), or install into `$(go env GOPATH)/bin` with `go install github.com/stainedhead/software-factory-manager/cmd/facman@latest`. Binaries built with `go run`, `go install` and `make build` report the version `dev`.
 
 ## 3. First scan: see what you already have
 

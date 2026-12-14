@@ -2,6 +2,8 @@
 
 *Status: draft v0.5 for review by J · 2026-12-14 · Binary name: `facman` (J, 2026-11-14)*
 
+*v0.5 addition (J, 2026-12-14): releases install through a checksum-verified curl script and a Homebrew tap cask (`stainedhead/tap/facman`) until signing and notarization exist (§8 Distribution, §13 Option 4).*
+
 *v0.5 changes (J, 2026-12-14): development languages join the catalog in a new `dev-languages` profile, included by `agentic-factory` (§2b). On by default: Java (Eclipse Temurin), JavaScript (Node 24 and npm), TypeScript 7, Go and Rust. Off by default: Kotlin, C# (.NET SDK), Zig, Python, Carbon (experimental, report-only), C++ tools (CMake, Ninja), Elixir, Deno, Bun, Lua, mise, Yarn, ShellCheck, shfmt, and the database clients psql, sqlcmd, mysql, redis-cli and mongosh (SQLite, git and gh stay on in `base-dev`). A language's build tools, linters and formatters are its `requires`, so they are planned only when it is selected. A new `advisory` entry flag lets the native toolchain warn instead of blocking (§5). Selecting Hermes Agent pulls in Python. Goose is installed through mise and is not a catalog entry.*
 
 *v0.4 changes (Increment 1 build, 2026-11-14): points the design left open are now settled by the shipped code. The Homebrew installer runs without `NONINTERACTIVE=1` (§4a). `node@24` is never force-linked: its keg `bin` goes first on children's PATH, and the Summary prints the profile line (§2 row 15, §4a). Linux and WSL state lives under `${XDG_STATE_HOME:-~/.local/state}/facman/`, next to `facman.lock` and `logs/` (§6). The TUI is Bubble Tea v2 and Lip Gloss v2 without `bubbles` or `huh` (§8). The `-cl` short-flag normalizer (option A) is in place (§7a). Profile union with conflicting pins is exit 3 (§12 Q9). What Increment 1 actually ships is in [product-details.md](../product-details.md); the decisions are in the [ADR](../architecture-decision-record.md).*
@@ -906,7 +908,7 @@ User-facing instructions for each file live in [`user-docs/`](../../user-docs/RE
 
 The deciding factor is that **the tool's job is to set up a machine that may have nothing on it**. A Go binary can be dropped by Jamf or curl and run with no runtime. Rust is equally viable, but it is slower to iterate on and fewer enterprise developers can maintain it. Textual has the nicest widgets, but it would make Python a prerequisite of the very tool that installs prerequisites.
 
-Distribution: a signed and notarized universal macOS binary on GitHub Releases, plus a Homebrew tap (`brew install <org>/tap/facman`) for developers who already have brew, plus an MDM package for lab images.
+Distribution: a signed and notarized universal macOS binary on GitHub Releases, plus a Homebrew tap (`brew install --cask stainedhead/tap/facman`) for developers who already have brew, plus an MDM package for lab images. **Update 2026-12-14 (J):** until signing exists, releases ship unsigned per-architecture binaries with two install paths that Gatekeeper does not block: a curl install script (`scripts/install/install.sh`, checksum-verified, `~/.local/bin` by default, no root) and the tap, whose cask clears the quarantine attribute after install. A browser download needs `xattr -d com.apple.quarantine facman`.
 
 ---
 
@@ -959,7 +961,7 @@ Distribution: a signed and notarized universal macOS binary on GitHub Releases, 
 7. **Claude Code channel.** Is the brew `claude-code` (stable, upgraded by `facman`) the standard, or do you prefer native auto-update with managed-settings version floors?
 8. **Adoption default.** When `gh` and others are already brew-installed by the developer, offer adoption interactively (current design), or auto-adopt in lab policy mode?
 9. **"Multiple software factories."** Can one machine belong to several factories at once (profile union), and can two factories conflict, for example by pinning different versions of the same tool? *Default in Increment 1 (v0.4):* `--profile` is repeatable and the union is wanted, required beats optional, and conflicting pins are exit 3 naming both profiles. J can still change this.
-10. **Distribution.** Is Jamf (or another MDM) available in the lab to push `facman`, or is it a self-serve `brew install`/curl?
+10. **Distribution.** Is Jamf (or another MDM) available in the lab to push `facman`, or is it a self-serve `brew install`/curl? *Partly answered (J, 2026-12-14):* both self-serve paths ship, the curl install script and the `stainedhead/tap` cask (§13 Option 4). MDM packaging is still open.
 11. **WSL host apps.** On Windows/WSL machines, is report-only acceptable for GUI apps in v1, or should `facman` install them on the Windows host through WinGet from the start? That means a second consent scope, and possibly admin rights on Windows.
 12. **Linux desktops.** Are there Linux desktop machines (not just headless boxes) in the lab? If so, VS Code and Claude desktop would need an apt/dnf or Flatpak backend, because Homebrew has no Linux casks for them.
 13. **Config lists and the catalog.** Should a configuration list pin the catalog by git tag (current design), or embed a full snapshot of the catalog entries it uses so it is completely self-contained?
@@ -1008,12 +1010,15 @@ make build-all        # darwin/arm64, darwin/amd64, linux/amd64, linux/arm64
 
 The binary is pure Go (no cgo, because SQLite comes from `modernc.org/sqlite`), so cross-compiling needs no extra toolchains.
 
-### Option 4: release binaries and Homebrew tap (later)
+### Option 4: release binaries, install script and Homebrew tap
 
 ```bash
-brew install <org>/tap/facman
-# or download a signed, notarized binary from GitHub Releases
+curl -fsSL https://raw.githubusercontent.com/stainedhead/software-factory-manager/main/scripts/install/install.sh | bash
+brew install --cask stainedhead/tap/facman     # once stainedhead/homebrew-tap exists
+# or download an archive from GitHub Releases and verify it against checksums.txt
 ```
+
+The install script detects OS and CPU, verifies the archive's SHA-256 against `checksums.txt`, and installs into `~/.local/bin` without root (`--dir` and `--sudo` for elsewhere). The tap carries a GoReleaser-generated **cask**, not a formula: GoReleaser deprecated formulae for prebuilt binaries in v2.10. Binaries are not signed or notarized yet; the cask clears the quarantine attribute, and a browser download needs `xattr -d com.apple.quarantine facman`.
 
 ### Everyday usage
 

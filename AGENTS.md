@@ -91,14 +91,15 @@ Every push to `main` and every pull request runs the full pipeline; a release ru
 | Trigger | Workflow | What it does |
 |---|---|---|
 | Pull request, push to `main` | `.github/workflows/ci.yml` | `go mod tidy` check, `golangci-lint`, `make archcheck`, `make doccheck`, `make cover`, `make integration`, `make build` and a `facman --version` smoke test, on Linux and macOS; on Linux also `make fuzz` and `make build-all` |
-| Tag `v*` | `.github/workflows/release.yml` | `make check`, then GoReleaser builds linux/darwin (amd64, arm64) binaries and publishes them with checksums to GitHub Releases (`.goreleaser.yaml`) |
+| Tag `v*` | `.github/workflows/release.yml` | `make check`, then GoReleaser builds linux/darwin (amd64, arm64) binaries and publishes them with checksums and `scripts/install/install.sh` to GitHub Releases, and the `facman` cask to `stainedhead/homebrew-tap` when the `HOMEBREW_TAP_GITHUB_TOKEN` secret is set (`.goreleaser.yaml`) |
 
 Rules:
 - **CI must be green.** Direct pushes to `main` are allowed, but a red `main` is fixed before any other work.
 - **CI mirrors `make check`.** Anything CI enforces must also be runnable locally through the `Makefile`; when you add a CI step, add or extend a make target.
 - **Releases are tags.** Cut a release with an annotated semver tag (`git tag -a v0.1.0 -m ...` then push it). Never build or publish release artifacts by hand. The version is injected into `facman --version` at build time.
 - **Contract tests gate releases.** Once the catalog and format contracts exist, no release ships unless they pass against the pinned tool versions (see `docs/design/`). A nightly job against latest tool releases will be added then.
-- **Not yet in place:** binary signing and notarization, the Homebrew tap, and the nightly job. Add them as the design calls for them and record the decision in `docs/architecture-decision-record.md`.
+- **Not yet in place:** binary signing and notarization, and the nightly job. Add them as the design calls for them and record the decision in `docs/architecture-decision-record.md`.
+- **Installers.** `scripts/install/install.sh` (the curl installer) and the `homebrew_casks` entry in `.goreleaser.yaml` must keep matching the archive names (`facman_<version>_<os>_<arch>.tar.gz`) and `checksums.txt`. Change all three together; the script's tests in `scripts/install/` run in `make test`.
 - Keep workflow files and `.goreleaser.yaml` documented in `.github/WORKFLOWS.md`, and update it when they change.
 
 ## Git workflow

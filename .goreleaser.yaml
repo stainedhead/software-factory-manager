@@ -22,10 +22,37 @@ changelog:
   use: github
 
 release:
+  # Attach the curl installer so each release carries the script that matches it.
+  extra_files:
+    - glob: ./scripts/install/install.sh
   header: |
     Agentic Software Factory Manager (`facman`) {{ .Tag }}.
     {{ if not .PreviousTag }}
     This is the first published release, so the changelog below lists every commit since the project began.
     {{ end }}
 
-    Download the archive for your platform and verify it against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#download-a-release-binary) for install steps.
+    Install with `brew install --cask stainedhead/tap/facman`, with the curl installer, or by downloading the archive for your platform and verifying it against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#install) for each way.
+
+# Homebrew tap: GoReleaser writes Casks/facman.rb to stainedhead/homebrew-tap on each
+# release (a cask, because GoReleaser deprecated formulae for prebuilt binaries in v2.10).
+# The upload is skipped while the HOMEBREW_TAP_GITHUB_TOKEN secret is unset, and for
+# prerelease tags, so a release never fails for want of the tap.
+homebrew_casks:
+  - name: facman
+    binaries: [facman]
+    homepage: https://github.com/stainedhead/software-factory-manager
+    description: Agentic Software Factory Manager - detects, installs and manages the developer toolset on lab machines
+    repository:
+      owner: stainedhead
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    commit_msg_template: "facman {{ .Tag }}"
+    skip_upload: "{{ if index .Env \"HOMEBREW_TAP_GITHUB_TOKEN\" }}auto{{ else }}true{{ end }}"
+    hooks:
+      post:
+        # The binaries are not signed or notarized, and Homebrew quarantines cask
+        # downloads. Clear the attribute so Gatekeeper does not block facman.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/facman"]
+          end
