@@ -289,7 +289,7 @@ make integration  # read-only checks against a real Homebrew
 make build-all    # cross-compile darwin/linux × amd64/arm64 into bin/
 ```
 
-Every pull request and push to `main` runs CI on Linux and macOS. A `v*` tag runs `make check` and publishes the release binaries. Workflows are described in [.github/](.github/README.md).
+Every pull request and push to `main` runs CI on Linux and macOS. A `v*` tag runs `make check` and publishes the release binaries. Workflows are described in [.github/WORKFLOWS.md](.github/WORKFLOWS.md).
 
 | Folder | Holds |
 |---|---|

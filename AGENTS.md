@@ -79,6 +79,7 @@ Documentation is part of the change. A change is not done until the affected doc
 ## README.md at every level
 
 - Keep a `README.md` at the repo root **and in every directory of the package hierarchy** (`cmd/`, `cmd/facman/`, `internal/<layer>/`, `internal/<layer>/<package>/`, `docs/`, `docs/design/`, `user-docs/`, `specs/`).
+- **Exception: `.github/`.** It has no `README.md`, because GitHub shows `.github/README.md` on the repository front page in place of the root README. Its folder overview is `.github/WORKFLOWS.md`.
 - Each folder README states: the folder's purpose, its key files/subpackages, how it fits the architecture (what it depends on and what depends on it), and links to related docs.
 - When you add, remove, move, or change the responsibility of a folder or package, update its README and its parent's README in the same change. Create the README when you create the folder.
 - **Read the READMEs first** when learning or navigating the codebase: start at the root `README.md`, then the README of each folder you work in. Treat them, together with `docs/`, as the source of truth for intent; if code and docs disagree, fix whichever is wrong.
@@ -98,7 +99,7 @@ Rules:
 - **Releases are tags.** Cut a release with an annotated semver tag (`git tag -a v0.1.0 -m ...` then push it). Never build or publish release artifacts by hand. The version is injected into `facman --version` at build time.
 - **Contract tests gate releases.** Once the catalog and format contracts exist, no release ships unless they pass against the pinned tool versions (see `docs/design/`). A nightly job against latest tool releases will be added then.
 - **Not yet in place:** binary signing and notarization, the Homebrew tap, and the nightly job. Add them as the design calls for them and record the decision in `docs/architecture-decision-record.md`.
-- Keep workflow files and `.goreleaser.yaml` documented in `.github/README.md`, and update it when they change.
+- Keep workflow files and `.goreleaser.yaml` documented in `.github/WORKFLOWS.md`, and update it when they change.
 
 ## Git workflow
 
