@@ -115,15 +115,15 @@ The TUI walks through five screens:
 | **Run** | Progress for each command. A command that needs `sudo` gets the terminal so you can type your password into it directly. `Ctrl+C` asks, then stops after the current command. `facman` never kills a running command; a `sudo` step that has the terminal receives `Ctrl+C` itself, like any program you run. |
 | **Summary** | What was installed, which tools need a sign-in, any line to add to your shell profile, and where the logs are. Press `q` to quit. |
 
-![The Plan screen: 18 of 23 missing packages ticked, grouped as a choose-one container runtime, absent packages marked required or optional, and Paperclip greyed out as unavailable here](../docs/images/facman-plan.png)
+![The Plan screen: 23 packages ticked, a choose-one container runtime, absent packages marked required, optional or needed by a language, in a scrolling list](../docs/images/facman-plan.png)
 
 *Plan: required packages start ticked, optional ones do not.*
 
-![The Review screen: the Homebrew path and the 20 numbered brew commands in run order, with the tap, trust and sudo notes, then the consent line](../docs/images/facman-review.png)
+![The Review screen: the native-toolchain warning, the Homebrew path and the 32 numbered brew commands in run order, with the dependency, tap, trust and sudo notes, then the consent line](../docs/images/facman-review.png)
 
 *Review: the exact commands, in order. `Enter` here is your consent.*
 
-Both screenshots come from the real `facman` binary in a 100×40 terminal, run against a simulated Homebrew on an empty machine, so every package shows as absent. The Homebrew path shows `/opt/homebrew`, the Apple silicon default.
+Both screenshots come from the real `facman` code in a 100-column terminal (44 rows for Plan, 64 for Review so the whole command list fits), run against a simulated Homebrew on an empty machine, so every package shows as absent. The Homebrew path shows `/opt/homebrew`, the Apple silicon default.
 
 Review names the Homebrew it uses (`Homebrew: /opt/homebrew/bin/brew`): every `brew` command it lists runs that program, even if another `brew` comes first on your `PATH`.
 

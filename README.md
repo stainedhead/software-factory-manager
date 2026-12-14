@@ -1,283 +1,305 @@
-# software-factory-manager
-
-**Agentic Software Factory Manager** — the home of `facman`.
+# Agentic Software Factory Manager (`facman`)
 
 [![CI](https://github.com/stainedhead/software-factory-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/stainedhead/software-factory-manager/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/stainedhead/software-factory-manager?display_name=tag&sort=semver)](https://github.com/stainedhead/software-factory-manager/releases/latest)
 
-> **Status:** Increment 1 (MVP) is built: the TUI (`facman`) and the headless commands `scan`, `plan`, `apply`, `status` and `doctor`, each with `--json`, on macOS, Linux and WSL 2 through Homebrew. Upgrades, uninstall, adoption, the npm backend, configuration lists (`-cl`), templates and per-tool setup flags arrive in later increments; see [What works today](#what-works-today). The Increment 1 spec is archived at [specs/archive/261114-software-factory-manager/](specs/archive/261114-software-factory-manager/).
+`facman` provisions and manages the developer toolset on lab machines and build runners that take part in agentic software factories. It detects what each machine already has, proposes only what is missing, shows every command before it runs, and records what it installed so that it manages only its own installations.
 
-## Overview
+It runs as an interactive terminal UI for developers and as a headless CLI for scripts and CI. It installs through Homebrew on macOS (the primary platform), Linux and Windows through WSL 2.
 
-`software-factory-manager` builds **`facman`**, the **Agentic Software Factory Manager**: a terminal UI and headless CLI that gives lab machines and CI runners a consistent toolset for working in software factories.
+![The facman Review screen: the Homebrew path and the 32 numbered brew commands it will run, in order, with dependency, tap, trust and sudo notes, followed by the consent line](docs/images/facman-review.png)
 
-`facman` is built on four principles:
+*The Review screen on an empty Mac: every command `facman` will run, in order. Nothing changes until you press `Enter`.*
 
-- **Detect first.** It finds what is already installed, and how it got there (Homebrew, a vendor installer, npm, the OS, a version manager).
-- **Propose only what is missing.** Existing installations are respected, never overwritten.
-- **Ask before changing anything.** Every command is shown in full, in order, before you consent.
-- **Manage only what it installed.** Each package has an explicit ownership state, and tools it did not install are reported, not changed, unless you adopt them.
+## Contents
 
-It installs through Homebrew (macOS, Linux and WSL 2) and, in a later increment, npm. Build machines get the same tools with no prompts from a checked-in configuration list.
+- [Why facman](#why-facman)
+- [Project status](#project-status)
+- [Install](#install)
+- [Usage](#usage)
+- [Tools facman installs](#tools-facman-installs)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
 
-The repository is named for what the product is, a software factory manager. The binary is `facman`, and both `facman --version` and `facman --about` print the full name, "Agentic Software Factory Manager". For purpose, audience, scope and key decisions, read [INTENT.md](INTENT.md).
+## Why facman
 
-## A first look
+A software factory depends on every machine having the same agents, languages and supporting tools. Installing them by hand drifts between machines, and a generic installer risks overwriting what a developer already set up. `facman` follows four rules:
 
-`facman` walks through five steps: **Scan → Plan → Review → Run → Summary**. The screenshots below come from the real binary, run against a simulated Homebrew on an empty machine (see [docs/images](docs/images/README.md) for how they were made).
+| Rule | What it means in practice |
+|---|---|
+| **Detect first** | Every tool in the catalog is detected, with how it was installed: Homebrew, a vendor installer, npm, the OS or a version manager. |
+| **Install only what is missing** | Existing installations are respected and never overwritten. A tool that is already present, from any source, satisfies the plan. |
+| **Ask before changing anything** | The full, ordered list of commands is shown before anything runs. Pressing `Enter` on Review, or answering `y` to `apply`, is the consent, and it is recorded with the user and time. |
+| **Manage only what it installed** | Each package has an ownership state (absent, managed, adopted, foreign, drifted, duplicate). Tools `facman` did not install are reported, not changed. |
 
-![The Plan screen: 18 of 23 missing packages ticked, grouped as a choose-one container runtime, absent packages marked required or optional, and Paperclip greyed out as unavailable here](docs/images/facman-plan.png)
+The safest option is always the default. Riskier choices, such as exposing the Paperclip server beyond `localhost`, require an explicit opt-in. Third-party taps are trusted per item, never for the whole tap. `facman` refuses to run as root, as Homebrew does, and asks for `sudo` only for the individual steps that need it.
 
-*Plan: every catalog package with its ownership state. Required packages start ticked and optional ones do not. Packages that cannot be installed on this machine are shown greyed out with the reason.*
+For the full purpose, audience and key decisions, read [INTENT.md](INTENT.md) and the [product summary](docs/product-summary.md).
 
-![The Review screen: the header "facman · Agentic Software Factory Manager", the step bar Scan > Plan > [Review] > Run > Summary, the Homebrew path, and the 20 numbered brew commands it will run in order, with notes on the third-party tap, the single-cask trust and the sudo prompt, then "Pressing enter is your consent"](docs/images/facman-review.png)
+## Project status
 
-*Review: the exact commands `facman` will run, in order, before you consent. Nothing changes on the machine until you press `Enter`.*
+Increment 1 (MVP) is complete: the TUI and the headless commands `scan`, `plan`, `apply`, `status` and `doctor`, each with `--json`, on macOS, Linux and WSL 2 through Homebrew. Later increments are designed and documented but not built yet. Their flags are recognized and exit with code 64, naming the increment that delivers them.
 
-## Quick start
+| Increment | Adds | State |
+|---|---|---|
+| 1 | TUI, `scan`, `plan`, `apply`, `status`, `doctor`, custom catalogs, Homebrew bootstrap | **Available** |
+| 2 | npm backend (Paperclip), upgrade, uninstall, adopt, managed services, `-nop` | Planned |
+| 3 | Configuration lists for unattended runs (`-cl`), `--set`, `--check` | Planned |
+| 4 | Templates, schemas and `facman validate` | Planned |
+| 5 | Per-tool setup flags (`-hs`, `-ps`, `-os`, `-ts`) and `export` | Planned |
 
-Requires the latest stable Go (1.27+) and a normal user account. `facman` refuses to run as root, as Homebrew does.
+The phased plan is in the [design](docs/design/software-factory-installer-design.md). The Increment 1 spec is archived in [specs/archive/261114-software-factory-manager/](specs/archive/261114-software-factory-manager/).
+
+## Install
+
+Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) user account. Homebrew is not required in advance: if it is missing, `facman` offers to install it with the official installer.
+
+### Download a release binary
+
+Release binaries are built by [GoReleaser](.goreleaser.yaml) when a `v*` tag is pushed, and published with a `checksums.txt` file on [GitHub Releases](https://github.com/stainedhead/software-factory-manager/releases) ([latest release](https://github.com/stainedhead/software-factory-manager/releases/latest)).
+
+> **No release has been published yet.** Until the first tag is cut, install from source as described below. The links and archive names in this section apply from the first release onward.
+
+Each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `v0.1.0` gives `0.1.0`).
+
+| Platform | Archive |
+|---|---|
+| macOS, Apple silicon | `facman_<version>_darwin_arm64.tar.gz` |
+| macOS, Intel | `facman_<version>_darwin_amd64.tar.gz` |
+| Linux and WSL 2, x86-64 | `facman_<version>_linux_amd64.tar.gz` |
+| Linux and WSL 2, ARM64 | `facman_<version>_linux_arm64.tar.gz` |
 
 ```sh
-git clone https://github.com/stainedhead/software-factory-manager.git
-cd software-factory-manager
-make build                                   # static binary at bin/facman
-bin/facman --version
-bin/facman scan                              # what is installed, and how (read-only)
-bin/facman plan --profile agentic-factory    # the exact commands it would run (read-only)
-bin/facman                                   # the TUI: Scan → Plan → Review → Run → Summary
+VERSION=0.1.0                     # the release you want
+OS=darwin ARCH=arm64              # darwin or linux; amd64 or arm64
+curl -LO "https://github.com/stainedhead/software-factory-manager/releases/download/v${VERSION}/facman_${VERSION}_${OS}_${ARCH}.tar.gz"
+curl -LO "https://github.com/stainedhead/software-factory-manager/releases/download/v${VERSION}/checksums.txt"
+shasum -a 256 --ignore-missing -c checksums.txt     # on Linux: sha256sum --ignore-missing -c checksums.txt
+tar -xzf "facman_${VERSION}_${OS}_${ARCH}.tar.gz" facman
+sudo install -m 0755 facman /usr/local/bin/facman  # or any directory on your PATH
+facman --version
 ```
 
-Nothing changes on the machine until you consent: press `Enter` on the TUI's Review screen, or answer `y` to the `Proceed? [y/N]` prompt of `apply`. The full walk-through is in [Getting started](user-docs/getting-started.md).
+The binaries are static (`CGO_ENABLED=0`) and carry the release version in `facman --version`. They are not yet signed or notarized, so on macOS a binary downloaded by a browser may need `xattr -d com.apple.quarantine facman`; `curl` downloads are not quarantined. A Homebrew tap is planned.
 
-## Where to begin
+### Install from source
 
-| I want to… | Start here |
+Requires Go 1.27 or later.
+
+```sh
+# Install the latest main into $(go env GOPATH)/bin
+go install github.com/stainedhead/software-factory-manager/cmd/facman@latest
+
+# Or run it from a checkout without installing
+git clone https://github.com/stainedhead/software-factory-manager.git
+cd software-factory-manager
+go run ./cmd/facman scan
+make build && bin/facman --version   # static binary at bin/facman
+```
+
+Binaries built with `go install`, `go run` or `make build` report the version `dev`. The [getting started guide](user-docs/getting-started.md) covers installation in detail.
+
+## Usage
+
+### Interactive: the TUI
+
+Run `facman` with no arguments in a terminal. It walks through five screens:
+
+| Screen | What happens |
 |---|---|
-| Install `facman` and do a first scan, plan and install | [Getting started](user-docs/getting-started.md) |
-| See worked examples: `--json` scripting, optional packages, custom catalogs, conflicts, Linux and WSL | [Usage examples](user-docs/usage-examples.md) |
-| Look up a flag, environment variable, state path or exit code | [Configuration](user-docs/configuration.md) |
-| See which tools `facman` manages | [Tools managed by facman](#tools-managed-by-facman) |
-| Define my own catalog or profile | [Catalog format](docs/catalog-format.md) |
-| Verify detection on real lab machines | [Field check](user-docs/field-check.md) |
-| Understand what the product is for | [INTENT.md](INTENT.md), then [Product summary](docs/product-summary.md) |
-| Understand how it works inside | [Technical details](docs/technical-details.md) and the [design](docs/design/software-factory-installer-design.md) |
-| Contribute code or documentation | [Contributing](#contributing) and [AGENTS.md](AGENTS.md) |
+| **Scan** | Detects every catalog tool, its version, path and how it was installed. Read-only. |
+| **Plan** | Lists packages by state. Missing required packages start ticked and optional ones unticked. `space` toggles, `i` shows details, `/` filters. A language's build tools, linters and formatters are added automatically and shown as "needed by" it. |
+| **Review** | Shows the exact commands in run order, with tap, trust and `sudo` notes. **`Enter` here is the consent, and the only key that gives it.** |
+| **Run** | Runs the commands and shows progress. A step that needs `sudo` is handed the terminal so you type the password into it directly. |
+| **Summary** | Lists what was installed, which tools need a sign-in, and where the logs are. |
 
-## What works today
+![The facman Plan screen: a choose-one container runtime group, then absent packages ticked as required or needed by a language, or unticked as optional](docs/images/facman-plan.png)
 
-| Command | What it does | Changes the machine |
+*The Plan screen: required packages start ticked, optional ones do not, and companions such as Maven and pnpm follow their language.*
+
+### Headless: scripts and CI
+
+| Command | Purpose | Changes the machine |
 |---|---|---|
-| `facman` | The TUI. Opens on a terminal; otherwise prints the about text | Only after `Enter` on Review |
-| `facman scan [--json]` | Detects every catalog package, its ownership state, provenance, version and path | No |
-| `facman plan --profile P [--with X] [--json]` | Prints the exact, ordered commands that would install what profile `P` is missing | No |
-| `facman apply --profile P [--with X] [--dry-run] [--json]` | Shows the plan, asks `Proceed? [y/N]` on the terminal, runs it, records every step | Yes, after `y` |
-| `facman status [--json]` | Lists managed, adopted, foreign, drifted and duplicate packages | No |
-| `facman doctor [--json]` | Checks the whole catalog for link conflicts and untrusted taps; exits 2 when something needs fixing | No |
+| `facman scan [--json]` | Report every catalog tool, its ownership state, version, path and provenance | No |
+| `facman plan --profile P [--with ID] [--json]` | Print the exact, ordered commands that would install what profile `P` is missing | No |
+| `facman apply --profile P [--with ID] [--dry-run] [--json]` | Show the plan, ask `Proceed? [y/N]`, run it and record every step | Yes, after `y` |
+| `facman status [--json]` | List managed, adopted, foreign, drifted and duplicate packages | No |
+| `facman doctor [--json]` | Check for link conflicts and untrusted taps; exits 2 when something needs fixing | No |
 
-Every command except `--version` and `--about` also takes `--catalog <dir>` to use a catalog directory instead of the built-in one. Flags, exit codes and state paths are in [Configuration](user-docs/configuration.md); worked examples are in [Usage examples](user-docs/usage-examples.md).
+`--with <id>` adds an optional package (for example `--with python` or `--with colima`), and `--catalog <dir>` replaces the built-in catalog with your own. `plan` and `apply` require `--profile`; the TUI defaults to `agentic-factory`. Exit codes, state paths and environment variables are in [Configuration](user-docs/configuration.md), and worked examples are in [Usage examples](user-docs/usage-examples.md).
 
-Upgrades, uninstall, adoption, the npm backend, configuration lists, templates, `facman validate` and per-tool setup are designed and documented, and they arrive in later increments. Using one of those flags today exits 64 and names the increment that delivers it. The full roadmap is in the [design](docs/design/software-factory-installer-design.md) (phased plan).
+```sh
+facman scan                                              # what is on this machine (read-only)
+facman plan --profile agentic-factory --with python      # what would run (read-only)
+facman apply --profile agentic-factory --with python     # run it after you confirm
+facman status --json | jq -r '.packages[] | select(.state == "drifted") | .id'
+```
 
-## Tools managed by facman
+### Unattended: configuration lists (Increment 3, planned)
 
-The built-in catalog covers the tools below. The `agentic-factory` profile selects them: those marked **Default** start ticked, and those marked *Optional* start unticked (name one headlessly with `--with <id>`). Install sources are for macOS and Linux through Homebrew unless noted. A tool that cannot be installed on the current platform is shown as `unavailable-here` with the reason, and never blocks a run. The catalog is not fixed: you can maintain your own copy and point `facman` at it, as described in [Customizing the catalog](#customizing-the-catalog). Catalog and profile syntax is in [Catalog format](docs/catalog-format.md), and the reasoning behind each choice is in the [design](docs/design/software-factory-installer-design.md) (package research).
+Build machines get the same tools with no prompts. In the TUI, `s` saves the current selection as a configuration list, a YAML file you check into git. `facman apply --configuration-list <file>` (short form `-cl <file>`) then installs exactly that list without asking. The file is the consent, so any risky option must be stated in it explicitly. Unattended runs need passwordless `sudo` for steps that require it and fail early (exit 4) without it. See [Configuration lists](user-docs/configuration-list.md).
+
+### Per-tool setup (Increment 5, planned)
+
+After installation, setup flags seed each agent tool from files checked into your factory repo:
+
+| Flag | Tool | Guide |
+|---|---|---|
+| `-hs`, `--hermes-setup` | Hermes Agent: model, tools, MCP servers, identity and skills | [Hermes setup](user-docs/hermes-setup.md) |
+| `-ps`, `--paperclip-setup` | Paperclip: company, agents, projects and skills | [Paperclip setup](user-docs/paperclip-setup.md) |
+| `-os`, `--orca-setup` | Orca: repositories, automations and skills | [Orca setup](user-docs/orca-setup.md) |
+| `-ts`, `--t3-setup` | T3 Code: agent binaries and models | [T3 Code setup](user-docs/t3-setup.md) |
+
+## Tools facman installs
+
+This list is generated from the built-in catalog ([`catalog.yaml`](internal/adapter/catalogyaml/embedded/catalog.yaml)) and the `agentic-factory` profile, which includes the `base-dev` and `dev-languages` profiles. **On** tools start ticked; **Off** tools start unticked and are added in the TUI or with `--with <id>`. A tool already present on the machine is detected and left alone. A tool that cannot be installed on the current platform is shown as `unavailable-here` with a hint, and never blocks a run.
+
+Install sources are Homebrew formulae and casks on both macOS and Linux unless noted.
 
 ### AI agents and agent tooling
 
-| Tool | Catalog ID | Kind | Install source | Selection |
-|---|---|---|---|---|
-| Claude Code | `claude-code` | CLI | Cask `claude-code` | Default |
-| GitHub Copilot CLI | `copilot-cli` | CLI | Cask `copilot-cli` | Default |
-| Google Antigravity CLI (`agy`) | `antigravity-cli` | CLI | Cask `antigravity-cli` | Default |
-| OpenAI Codex CLI | `codex` | CLI | Cask `codex` | Default |
-| Hermes Agent (Nous Research) | `hermes-agent` | CLI | Formula `hermes-agent` | Default |
-| Claude desktop | `claude-desktop` | App | Cask `claude`; macOS only | Default |
-| Orca (Stably AI) | `orca` | App | Tap cask `stablyai/orca/orca` (item-level trust); macOS only | Default |
-| GitHub Copilot app | `github-copilot-app` | App | Cask `github-copilot-app` | *Optional* |
-| T3 Code (beta) | `t3-code` | App | Cask `t3-code` | *Optional* |
-| Paperclip (agent orchestration server) | `paperclip` | Server | npm `paperclipai`, run as a managed service; arrives with the npm backend (Increment 2) | Default |
+| Tool | ID | Source | Default |
+|---|---|---|---|
+| Claude Code (CLI) | `claude-code` | Cask `claude-code` | On |
+| Claude desktop app | `claude-desktop` | Cask `claude`; macOS only (host install hint on WSL) | On |
+| GitHub Copilot CLI | `copilot-cli` | Cask `copilot-cli` | On |
+| OpenAI Codex CLI | `codex` | Cask `codex` | On |
+| Google Antigravity CLI (`agy`) | `antigravity-cli` | Cask `antigravity-cli` | On |
+| Hermes Agent (Nous Research) | `hermes-agent` | Formula `hermes-agent`; brings Python 3.14 | On |
+| Orca agent IDE (Stably AI) | `orca` | Tap cask `stablyai/orca/orca`, trusted per item; macOS | On |
+| Paperclip agent orchestration server | `paperclip` | npm `paperclipai`, run as a user service; needs the npm backend (Increment 2) | On |
+| GitHub Copilot app | `github-copilot-app` | Cask `github-copilot-app` | Off |
+| T3 Code (beta) | `t3-code` | Cask `t3-code` | Off |
 
-Gemini CLI (`gemini-cli`) is in the catalog for detection only. It is superseded by Antigravity CLI, so `facman` reports an existing install and never installs it.
+Gemini CLI is detected but never installed: Antigravity CLI supersedes it.
 
 ### Developer basics
 
-| Tool | Catalog ID | Install source | Selection |
+| Tool | ID | Source | Default |
 |---|---|---|---|
-| git | `git` | Formula `git` | Default |
-| GitHub CLI | `gh` | Formula `gh` | Default |
-| tmux | `tmux` | Formula `tmux` | Default |
-| SQLite CLI | `sqlite` | Formula `sqlite` | Default |
-| uv (Astral) | `uv` | Formula `uv` | Default |
-| jq | `jq` | Formula `jq` | Default |
-| ripgrep | `ripgrep` | Formula `ripgrep` | Default |
-
-### Editor and terminal
-
-| Tool | Catalog ID | Install source | Selection |
-|---|---|---|---|
-| Visual Studio Code | `visual-studio-code` | Cask `visual-studio-code`; on Linux and WSL it is reported with an install hint | Default |
-| iTerm2 | `iterm2` | Cask `iterm2`; macOS only | Default |
-
-### Runtime
-
-| Tool | Catalog ID | Install source | Selection |
-|---|---|---|---|
-| Node.js (LTS 24) | `node` | Formula `node@24`; a Node from nvm, fnm, asdf or Volta at 24.11 or newer also satisfies it. It is also the JavaScript language entry | Default |
+| git | `git` | Formula `git` | On |
+| GitHub CLI | `gh` | Formula `gh` | On |
+| tmux | `tmux` | Formula `tmux` | On |
+| SQLite CLI | `sqlite` | Formula `sqlite` | On |
+| uv (Astral) | `uv` | Formula `uv` | On |
+| jq | `jq` | Formula `jq` | On |
+| ripgrep | `ripgrep` | Formula `ripgrep` | On |
+| Visual Studio Code | `visual-studio-code` | Cask `visual-studio-code` on macOS; install hint on Linux and WSL | On |
+| iTerm2 | `iterm2` | Cask `iterm2`; macOS only | On |
 
 ### Development languages
 
-The `dev-languages` profile, which `agentic-factory` includes. A language's build tools, linters and formatters are planned only when the language is selected, and the Plan screen shows them as "needed by" it. Details and gotchas are in [Development languages](user-docs/development-languages.md).
+Each language brings its companions (build tools, linters, formatters), which are planned only when the language is selected. Details are in [Development languages](user-docs/development-languages.md).
 
-| Language | Catalog ID | Install source | Also installs | Selection |
+| Language | ID | Source | Companions installed with it | Default |
 |---|---|---|---|---|
-| Java (Eclipse Temurin 25) | `java` | Cask `temurin@25`; Linux gets formula `openjdk@25` | Maven, Gradle | Default |
-| JavaScript | `node` | Formula `node@24` (npm included) | pnpm, ESLint, Prettier | Default |
-| TypeScript 7 | `typescript` | Formula `typescript` (native `tsc`) | Node | Default |
-| Go | `go` | Formula `go` | golangci-lint | Default |
-| Rust | `rust` | Formula `rust` (cargo, clippy, rustfmt) | native toolchain | Default |
-| Kotlin | `kotlin` | Formula `kotlin` | Java | *Optional* |
-| C# (.NET SDK) | `dotnet-sdk` | Cask `dotnet-sdk`; Linux gets formula `dotnet` | | *Optional* |
-| Zig | `zig` | Formula `zig` | | *Optional* |
-| Python 3.14 | `python` | Formula `python@3.14` | uv, Ruff | *Optional* (on with Hermes Agent) |
-| Carbon (experimental) | `carbon` | Reported only: nightly builds, no package | | *Optional* |
-| C++ tools | `cmake` | Formula `cmake` | Ninja, clang-format, native toolchain | *Optional* |
-| Elixir, Deno, Bun, Lua | `elixir`, `deno`, `bun`, `lua` | Formulae | | *Optional* |
-| mise (tool versions; installs Goose) | `mise` | Formula `mise` | | *Optional* |
-| Yarn classic, ShellCheck, shfmt | `yarn`, `shellcheck`, `shfmt` | Formulae | | *Optional* |
-| PostgreSQL, SQL Server, MySQL, Redis and MongoDB clients | `psql`, `sqlcmd`, `mysql-client`, `redis-cli`, `mongosh` | Formulae `libpq`, `sqlcmd`, `mysql-client`, `redis`, `mongosh` | | *Optional* |
+| JavaScript (Node.js 24 LTS, npm) | `node` | Formula `node@24` | pnpm, ESLint, Prettier | On |
+| TypeScript 7 (native `tsc`) | `typescript` | Formula `typescript` | Node.js | On |
+| Java (Eclipse Temurin 25 LTS) | `java` | Cask `temurin@25` on macOS; formula `openjdk@25` on Linux | Maven, Gradle | On |
+| Go | `go` | Formula `go` | golangci-lint | On |
+| Rust (cargo, clippy, rustfmt) | `rust` | Formula `rust` | native toolchain (advisory) | On |
+| Python 3.14 | `python` | Formula `python@3.14` | uv, Ruff | Off (on when Hermes Agent is selected) |
+| Kotlin | `kotlin` | Formula `kotlin` | Java | Off |
+| C# (.NET SDK) | `dotnet-sdk` | Cask `dotnet-sdk` on macOS; formula `dotnet` on Linux | | Off |
+| C++ tools (CMake) | `cmake` | Formula `cmake` | Ninja, clang-format, native toolchain (advisory) | Off |
+| Zig | `zig` | Formula `zig` | | Off |
+| Elixir (with Erlang/OTP) | `elixir` | Formula `elixir` | | Off |
+| Deno | `deno` | Formula `deno` | | Off |
+| Bun | `bun` | Formula `bun` | | Off |
+| Lua | `lua` | Formula `lua` | | Off |
+| Carbon (experimental) | `carbon` | Reported only: nightly builds, no package | | Off |
 
-The native toolchain (`native-toolchain`: Xcode Command Line Tools, or `build-essential` on Linux) cannot be installed through Homebrew. When it is missing, the plan warns with the command to run and still installs the languages that need it.
+A Node.js 24.11 or newer from nvm, fnm, asdf or Volta also satisfies `node`. The native toolchain (Xcode Command Line Tools on macOS, `build-essential` on Linux) cannot be installed through Homebrew; when it is missing, the plan shows a warning with the command to run and still installs the languages that need it.
 
-### Cloud
+### Language tooling and database clients
 
-| Tool | Catalog ID | Install source | Selection |
+| Tool | ID | Source | Default |
 |---|---|---|---|
-| AWS CLI v2 | `awscli` | Formula `awscli` | Default |
-| AWS Session Manager plugin | `session-manager-plugin` | Cask `session-manager-plugin`; macOS only | *Optional* |
-| Google Cloud CLI | `gcloud-cli` | Cask `gcloud-cli` | *Optional* |
-| Azure CLI | `azure-cli` | Formula `azure-cli` | *Optional* |
+| mise (per-project tool versions) | `mise` | Formula `mise` | Off |
+| Yarn (classic 1.x) | `yarn` | Formula `yarn` | Off |
+| ShellCheck | `shellcheck` | Formula `shellcheck` | Off |
+| shfmt | `shfmt` | Formula `shfmt` | Off |
+| PostgreSQL client (`psql`) | `psql` | Formula `libpq` | Off |
+| SQL Server client (`sqlcmd`) | `sqlcmd` | Formula `sqlcmd` | Off |
+| MySQL client | `mysql-client` | Formula `mysql-client` | Off |
+| Redis client (`redis-cli`) | `redis-cli` | Formula `redis` | Off |
+| MongoDB Shell (`mongosh`) | `mongosh` | Formula `mongosh` | Off |
 
-### Containers (choose one, or none)
+### Cloud CLIs
 
-The container runtime is a choice group: if any member is already present the group counts as satisfied, and `facman` never installs a second runtime. It is off by default.
+| Tool | ID | Source | Default |
+|---|---|---|---|
+| AWS CLI v2 | `awscli` | Formula `awscli` | On |
+| AWS Session Manager plugin | `session-manager-plugin` | Cask on macOS; install hint on Linux | Off |
+| Google Cloud CLI | `gcloud-cli` | Cask `gcloud-cli` | Off |
+| Azure CLI | `azure-cli` | Formula `azure-cli` | Off |
 
-| Tool | Catalog ID | Install source |
+### Container runtime (choose one, or none)
+
+Off by default. If any runtime is already present the group is satisfied, and `facman` never installs a second one.
+
+| Tool | ID | Source |
 |---|---|---|
 | OrbStack | `orbstack` | Cask `orbstack`; macOS only |
-| Colima | `colima` | Formula `colima`, with the Docker CLI (`docker`) and Docker Compose (`docker-compose`) as helper entries; macOS and Linux |
-| Docker Desktop | `docker-desktop` | Cask `docker-desktop`; on WSL it is reported on the Windows host |
+| Colima, with the Docker CLI and Docker Compose | `colima` | Formulae `colima`, `docker`, `docker-compose` |
+| Docker Desktop | `docker-desktop` | Cask `docker-desktop` on macOS; on WSL, install on the Windows host |
 
-Tools already on the machine are detected first and left alone. Ownership states, conflict handling and adoption are described in [Technical details](docs/technical-details.md).
+### Using your own catalog
 
-### Customizing the catalog
-
-The list above is the **built-in catalog**, a `catalog.yaml` and a `profiles/` folder compiled into the binary from [internal/adapter/catalogyaml/embedded/](internal/adapter/catalogyaml/embedded/). Teams can add, remove or change tools with a catalog of their own, without rebuilding `facman`:
-
-```sh
-cp -r internal/adapter/catalogyaml/embedded ./my-catalog     # start from the built-in catalog
-$EDITOR my-catalog/catalog.yaml my-catalog/profiles/agentic-factory.yaml
-bin/facman plan --catalog ./my-catalog --profile agentic-factory     # preview: read-only
-bin/facman      --catalog ./my-catalog --profile agentic-factory     # the TUI, on your catalog
-```
-
-What to know before you edit:
-
-- **Your catalog replaces the built-in one; it is not merged with it.** Copy the whole directory, then edit. A directory needs one `catalog.yaml` and a `profiles/` folder with one `<name>.yaml` per profile, and each file must be named after its `profile:` value.
-- **Pass `--catalog <dir>` on every run.** Every command and the TUI accept it. `facman` has no setting that remembers a catalog, and it never writes to one. Only a local directory works today; a git URL exits 64 and arrives in a later increment.
-- **A mistake is caught before anything runs.** Decoding is strict, so an unknown key, a wrong type, an unknown backend, a dependency cycle or a profile that names an unknown package exits 3 with every problem listed as `file:line:col`. IDs, brew names, taps and commands are checked against allow-lists, because a catalog is input that can come from another factory.
-- **Editing the built-in files in a checkout changes the default only after `make build`.** Use `--catalog` for anything you want to apply without rebuilding.
-- **Review a catalog like code.** It decides which commands `facman` proposes. Check it into git and change it by pull request. Trust for a third-party tap is always granted for the single item an entry names, never for a whole tap, and you still see every command on Review before you consent.
-- **The report names the catalog it used.** The `--json` output of the commands records `dir:<absolute path>@<sha256 of the files>`, so you can tell exactly which revision produced a result. The built-in catalog is recorded as `embedded:<version>`.
-- **The `npm` backend is not usable yet.** An `npm` install step is accepted in the file, but it is planned only from Increment 2. `report` and `host-report` steps mark an entry `unavailable-here` with your hint.
-
-A minimal working example is [testdata/catalogs/integration/](testdata/catalogs/integration/). The full field reference is [Catalog format](docs/catalog-format.md), and the rules and exit codes are in [Configuration: catalog directories](user-docs/configuration.md#catalog-directories).
+The catalog is data, not code. Copy [the built-in catalog](internal/adapter/catalogyaml/embedded/) to a directory, edit it, and pass `--catalog <dir>` to any command or the TUI. Your catalog replaces the built-in one rather than merging with it, and it is validated strictly before anything runs. Review it like code: it decides which commands `facman` proposes. The format is in [Catalog format](docs/catalog-format.md), and the rules are in [Configuration: catalog directories](user-docs/configuration.md#catalog-directories).
 
 ## Documentation
 
-The [user guides](user-docs/README.md) and the [engineering docs](docs/README.md) each have an index with a "you want to…" table.
+### User guides ([user-docs/](user-docs/README.md))
 
-### For users and operators — [user-docs/](user-docs/README.md)
-
-| Guide | What it covers |
+| Guide | Covers |
 |---|---|
-| [Getting started](user-docs/getting-started.md) | Build or run `facman`, first scan, plan, apply and the TUI |
-| [Usage examples](user-docs/usage-examples.md) | Common tasks: scripting with `--json`, optional packages, custom catalogs, conflicts, diagnosis |
-| [Configuration](user-docs/configuration.md) | Every flag, `--catalog`, `--profile`, `--with`, environment variables, state paths and exit codes |
-| [Field check](user-docs/field-check.md) | Check detection on real lab Macs (I1-16), run the clean-machine bootstrap, and capture real `brew` output |
-| [Configuration lists (`-cl`)](user-docs/configuration-list.md) | *Increment 3:* the same tools on every machine, with no prompts |
-| [Templates and validation](user-docs/templates-and-validation.md) | *Increment 4:* templates, schemas and `facman validate` |
-| [Hermes setup (`-hs`)](user-docs/hermes-setup.md) | *Increment 5:* model, tools, MCP servers, identity and skills for Hermes Agent |
-| [Paperclip setup (`-ps`)](user-docs/paperclip-setup.md) | *Increment 5:* a company, agents, projects and skills for Paperclip |
-| [Orca setup (`-os`)](user-docs/orca-setup.md) | *Increment 5:* repos, automations and skills in Orca |
-| [T3 Code setup (`-ts`)](user-docs/t3-setup.md) | *Increment 5:* agent binaries and models for T3 Code |
+| [Getting started](user-docs/getting-started.md) | Installing `facman`, the first scan, plan and install, and the TUI |
+| [Usage examples](user-docs/usage-examples.md) | Scripting with `--json`, optional packages, custom catalogs, conflicts, the Homebrew bootstrap, Linux and WSL |
+| [Configuration](user-docs/configuration.md) | Every flag, environment variable, state path and exit code |
+| [Development languages](user-docs/development-languages.md) | The language entries, their companions and platform notes |
+| [Field check](user-docs/field-check.md) | Verifying detection on real lab machines |
+| [Configuration lists](user-docs/configuration-list.md) | Unattended runs with `-cl` (Increment 3) |
+| [Templates and validation](user-docs/templates-and-validation.md) | Templates, schemas and `facman validate` (Increment 4) |
+| [Hermes](user-docs/hermes-setup.md), [Paperclip](user-docs/paperclip-setup.md), [Orca](user-docs/orca-setup.md), [T3 Code](user-docs/t3-setup.md) setup | Per-tool setup flags (Increment 5) |
 
-### For contributors and maintainers — [docs/](docs/README.md)
+### Product and engineering ([docs/](docs/README.md))
 
-| Document | What it covers |
+| Document | Covers |
 |---|---|
-| [INTENT.md](INTENT.md) | One page: what we are building, for whom, why, key decisions and non-goals |
+| [INTENT.md](INTENT.md) | Purpose, audience, scope, key decisions and non-goals on one page |
 | [Product summary](docs/product-summary.md) | What the product is and why it exists |
 | [Product details](docs/product-details.md) | Features, behaviour and requirements |
-| [Technical details](docs/technical-details.md) | Components, data flow, interfaces, dependencies and the acceptance evidence table |
-| [Catalog format](docs/catalog-format.md) | The catalog and profile YAML (`facman/v1`) and the state database tables |
-| [Architecture decision record](docs/architecture-decision-record.md) | Dated log of architectural decisions and their rationale |
-| [Design](docs/design/software-factory-installer-design.md) | The full working design: research, ownership states, architecture, formats, TUI flow and the phased plan. See also [how design changes land](docs/design/README.md) |
-| [Screenshots](docs/images/README.md) | The TUI images used in the docs, and how to retake them |
-
-### Project records
-
-| Record | What it holds |
-|---|---|
-| [specs/](specs/README.md) | Active feature specs, and the spec workflow |
-| [specs/archive/](specs/archive/README.md) | Completed specs. The [Increment 1 spec](specs/archive/261114-software-factory-manager/spec.md), the [product PRD](specs/archive/261114-software-factory-manager/software-factory-manager-PRD.md) and the [review-fix spec](specs/archive/261114-software-factory-manager/261114-software-factory-manager-auto-review/) are archived there |
-| [AGENTS.md](AGENTS.md) | Architecture, TDD, documentation and CI/CD rules for contributors and AI agents |
-| [.github/](.github/README.md) | The CI and release workflows |
+| [Technical details](docs/technical-details.md) | Components, data flow, interfaces and dependencies |
+| [Catalog format](docs/catalog-format.md) | The catalog and profile YAML (`facman/v1`) and the state database |
+| [Design](docs/design/software-factory-installer-design.md) | The full working design, package research and phased plan |
+| [Architecture decision record](docs/architecture-decision-record.md) | Dated architectural decisions and their rationale |
+| [Screenshots](docs/images/README.md) | The TUI images and how they are produced |
 
 ## Contributing
 
-Contributions follow the standards in [AGENTS.md](AGENTS.md). In short:
+Contributions follow [AGENTS.md](AGENTS.md): Clean Architecture (`domain` ← `usecase` ← `adapter`/`cmd`, enforced by `make archcheck`), test-driven development, a README in every folder, and documentation updated in the same change as the code. Larger features go through the spec workflow in [specs/](specs/README.md).
 
-1. **Read first.** [INTENT.md](INTENT.md), this README, the README of each folder you touch, and [Technical details](docs/technical-details.md). The [design](docs/design/software-factory-installer-design.md) is the detailed source.
-2. **Respect the architecture.** The code follows Clean Architecture: `domain` imports nothing, `usecase` imports `domain` only, and `adapter` and `cmd` depend inward. `make archcheck` enforces the rules.
-3. **Work test-first.** Write a failing test, make it pass, then refactor. Every bug fix starts with a regression test.
-4. **Keep documentation current.** Update the affected docs, the folder READMEs and the user guides in the same change as the code. `make doccheck` checks part of this.
-5. **Run `make check` before every commit**, and keep CI green. A red `main` is fixed before any other work.
-6. **Plan larger features as specs.** Features follow the PRD → spec → implementation flow in [specs/](specs/README.md).
+```sh
+make check        # fmt, lint, archcheck, doccheck and tests: run before every commit
+make cover        # tests with coverage (target ≥ 80%)
+make integration  # read-only checks against a real Homebrew
+make build-all    # cross-compile darwin/linux × amd64/arm64 into bin/
+```
 
-### Development commands
+Every pull request and push to `main` runs CI on Linux and macOS. A `v*` tag runs `make check` and publishes the release binaries. Workflows are described in [.github/](.github/README.md).
 
-| Command | Purpose |
+| Folder | Holds |
 |---|---|
-| `make build` | Compile a static (`CGO_ENABLED=0`) `bin/facman` |
-| `make build-all` | Cross-compile darwin and linux, amd64 and arm64, into `bin/<os>-<arch>/facman` |
-| `make test` | Run tests with the race detector |
-| `make integration` | The `TestIntegration*` tests with the `integration` build tag, verbose: read-only checks against real Homebrew (skipped without it or as root); `FACMAN_INTEGRATION_MUTATE=1` runs the GNU `hello` install and turns those skips into failures |
-| `make lint` | Run golangci-lint |
-| `make cover` | Tests with a coverage report (target ≥ 80% overall; Increment 1 is at about 96%) |
-| `make fmt` | `gofmt -w .` |
-| `make archcheck` | Check the Clean Architecture import rules ([scripts/archcheck](scripts/archcheck/)) |
-| `make doccheck` | Check that AGENTS.md lists every make target and later-increment guides carry their status note ([scripts/doccheck](scripts/doccheck/)) |
-| `make fuzz` | Fuzz the parsers of external input, 10 s each (`FUZZTIME=…` to change) |
-| `make check` | fmt + lint + archcheck + doccheck + test (run before every commit) |
-
-### Continuous integration and releases
-
-Every pull request and every push to `main` runs the pipeline on Linux and macOS. It covers the tidy check, lint, architecture and documentation checks, tests with coverage, integration tests, the build and a smoke test, with fuzzing and the cross-build on Linux. A `v*` tag runs `make check` and then publishes binaries with checksums to GitHub Releases through GoReleaser. Details are in [.github/](.github/README.md) and the CI/CD section of [AGENTS.md](AGENTS.md).
-
-## Repository layout
-
-```
-cmd/facman/   entry point for the `facman` binary (thin: flags and wiring only)
-internal/     Clean Architecture layers: domain, usecase, adapter, plus test helpers
-docs/         product and technical documentation, the design, and TUI screenshots
-user-docs/    user-facing guides: setup, configuration, adoption
-specs/        feature specifications (active) and specs/archive/ (completed)
-testdata/     test-only fixtures, including the fake Homebrew command used by tests
-scripts/      repo checks run by make (archcheck, doccheck); not shipped
-.github/      CI and release workflows
-```
-
-Each folder has its own `README.md` describing its purpose, contents and place in the architecture. Start with [cmd/](cmd/README.md) and [internal/](internal/README.md), the [domain](internal/domain/README.md), [usecase](internal/usecase/README.md) and [adapter](internal/adapter/README.md) layers, and the [test kit](internal/testkit/README.md).
+| [cmd/facman/](cmd/facman/README.md) | Entry point: flags and wiring only |
+| [internal/](internal/README.md) | The [domain](internal/domain/README.md), [usecase](internal/usecase/README.md) and [adapter](internal/adapter/README.md) layers, plus the [test kit](internal/testkit/README.md) |
+| [docs/](docs/README.md) | Product, technical and design documentation |
+| [user-docs/](user-docs/README.md) | User and operator guides |
+| [specs/](specs/README.md) | Active feature specs, and completed ones in `specs/archive/` |
+| [testdata/](testdata/README.md) | Test fixtures, including the simulated Homebrew |
+| [scripts/](scripts/README.md) | Repository checks run by `make` |
 
 ## License
 
