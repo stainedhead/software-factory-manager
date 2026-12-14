@@ -34,8 +34,13 @@ type Runner interface {
 }
 
 // cltShims are /usr/bin programs that on macOS are Xcode CLT shims: running
-// one without the CLT opens an install dialog (FR-020).
-var cltShims = []string{"git"}
+// one without the CLT opens an install dialog (FR-020). The compilers, make
+// and python3 were added with the development-language entries.
+var cltShims = []string{"git", "cc", "c++", "clang", "clang++", "make", "python3"}
+
+// jdkStubs are /usr/bin programs that on macOS open an "install a JDK"
+// dialog when no JDK is installed under PathOptions.JVMDir.
+var jdkStubs = []string{"java", "javac"}
 
 // PathOptions configure the PATH detector.
 type PathOptions struct {
@@ -43,6 +48,10 @@ type PathOptions struct {
 	ShimDir string
 	// VersionTimeout bounds each version probe; default VersionTimeout.
 	VersionTimeout time.Duration
+	// JVMDir is where macOS keeps installed JDKs; default
+	// /Library/Java/JavaVirtualMachines. The java stubs in ShimDir are
+	// run only when it holds at least one *.jdk.
+	JVMDir string
 }
 
 // PathDetector finds catalog commands on the child PATH.
@@ -60,6 +69,9 @@ func NewPathDetector(runner Runner, opts PathOptions) *PathDetector {
 	}
 	if opts.VersionTimeout == 0 {
 		opts.VersionTimeout = VersionTimeout
+	}
+	if opts.JVMDir == "" {
+		opts.JVMDir = "/Library/Java/JavaVirtualMachines"
 	}
 	return &PathDetector{runner: runner, opts: opts}
 }
@@ -122,7 +134,7 @@ func (d *PathDetector) entry(ctx context.Context, e catalog.Entry, env scan.Env,
 			if err != nil {
 				resolved = p
 			}
-			if d.cltShim(env, name, resolved) {
+			if d.cltShim(env, name, resolved) || d.jdkStub(env, name, resolved) {
 				continue
 			}
 			prov := catalog.ProvenanceOf(e, resolved, resolvedLoc)
@@ -152,9 +164,20 @@ func (d *PathDetector) cltShim(env scan.Env, name, resolved string) bool {
 	if env.Platform.OS != "darwin" || (env.CLT != nil && *env.CLT) {
 		return false
 	}
-	if !slices.Contains(cltShims, name) {
+	return slices.Contains(cltShims, name) && d.inShimDir(resolved)
+}
+
+// jdkStub reports a macOS /usr/bin/java or javac that must not be run
+// because no JDK is installed (it would open an install dialog).
+func (d *PathDetector) jdkStub(env scan.Env, name, resolved string) bool {
+	if env.Platform.OS != "darwin" || !slices.Contains(jdkStubs, name) || !d.inShimDir(resolved) {
 		return false
 	}
+	jdks, err := filepath.Glob(filepath.Join(d.opts.JVMDir, "*.jdk"))
+	return err != nil || len(jdks) == 0
+}
+
+func (d *PathDetector) inShimDir(resolved string) bool {
 	dir := filepath.Dir(resolved)
 	if dir == filepath.Clean(d.opts.ShimDir) {
 		return true

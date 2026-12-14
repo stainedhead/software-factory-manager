@@ -28,6 +28,7 @@ packages:
     satisfied_by_any_present: true              # a choice group is met by any member present
     sign_in_required: true                      # the Summary prints a sign-in step
     superseded_by: <id>                         # detection-only entry: never installed, reported foreign
+    advisory: true                              # report-only entry whose absence warns instead of excluding dependents
     service: { ... }                            # opaque until Increment 2
 ```
 
@@ -59,6 +60,10 @@ packages:
 
 No value may contain a control character (escape, newline, tab and the like).
 
+### `advisory`
+
+An entry with `advisory: true` must have only `report` or `host-report` install steps (exit 3 otherwise). When it is missing on this machine, the entries that `requires` it are still planned, and the plan carries one warning (code `advisory-missing`) that names them and shows the entry's hint. Without the flag, an unavailable requirement excludes its dependents as `dependency-excluded`. The built-in `native-toolchain` (Xcode CLT or `build-essential`) is advisory, so Rust and CMake are installed on a machine without a C compiler, with a warning.
+
 ## `profiles/<name>.yaml`
 
 ```yaml
@@ -73,7 +78,7 @@ packages:
 policy: { ... }                   # opaque in Increment 1
 ```
 
-`--profile` can repeat; the profiles are unioned. An unknown package ID, a cycle in `include` or `requires`, or conflicting pins is exit 3.
+The built-in profiles are `agentic-factory` (includes `base-dev` and `dev-languages`), `base-dev` and `dev-languages`. `--profile` can repeat; the profiles are unioned. An unknown package ID, a cycle in `include` or `requires`, or conflicting pins is exit 3.
 
 ## State database
 

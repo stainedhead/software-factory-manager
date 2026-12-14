@@ -765,3 +765,36 @@ func TestIntegrationCatalogLoads(t *testing.T) {
 		t.Errorf("profiles = %v, want integration", cat.Profiles)
 	}
 }
+
+// Development languages (design §2b): on a machine with no C compiler, the
+// default languages are still planned with their build tools and linters,
+// requires first, and the plan warns once that the native toolchain is
+// missing (it is advisory: facman cannot install it).
+func TestPlanDevLanguages(t *testing.T) {
+	f := newFixture(t, machine{})
+	f.want(0, f.run("plan", "--json", "--profile", "agentic-factory"))
+	var order []string
+	for _, a := range actions(f.doc()) {
+		order = append(order, a["package_id"].(string))
+	}
+	for _, pair := range [][2]string{{"maven", "java"}, {"gradle", "java"}, {"golangci-lint", "go"}, {"eslint", "node"},
+		{"pnpm", "node"}, {"node", "typescript"}, {"ruff", "python"}, {"python", "hermes-agent"}} {
+		dep, by := slices.Index(order, pair[0]), slices.Index(order, pair[1])
+		if dep < 0 || by < 0 || dep > by {
+			t.Errorf("order = %v, want %s planned before %s", order, pair[0], pair[1])
+		}
+	}
+	if !slices.Contains(order, "rust") {
+		t.Errorf("rust not planned without a native toolchain: %v", order)
+	}
+	for _, id := range []string{"kotlin", "cmake", "ninja", "clang-format", "psql", "mise"} {
+		if slices.Contains(order, id) {
+			t.Errorf("default-off %s planned: %v", id, order)
+		}
+	}
+	f.want(0, f.run("plan", "--profile", "agentic-factory"))
+	out := f.stdout.String() + f.stderr.String()
+	if strings.Count(out, "Native toolchain (Xcode CLT / build-essential) is missing") != 1 || !strings.Contains(out, "build-essential") {
+		t.Errorf("plan output lacks the native toolchain warning:\n%s", out)
+	}
+}

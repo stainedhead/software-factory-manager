@@ -120,6 +120,17 @@ func (c Catalog) entryProblems(e Entry, ids map[string]bool) []string {
 			add("unknown requires %q", r.Package)
 		}
 	}
+	if e.Advisory {
+	advisory:
+		for _, k := range sortedInstallKeys(e) {
+			for i, s := range e.Install[k] {
+				if !s.Backend.ReportOnly() {
+					add("an advisory entry must have only report or host-report install steps (install.%s[%d] is %s)", k, i, s.Backend)
+					break advisory
+				}
+			}
+		}
+	}
 	if e.SupersededBy != "" {
 		if !ids[e.SupersededBy] {
 			add("unknown superseded_by %q", e.SupersededBy)

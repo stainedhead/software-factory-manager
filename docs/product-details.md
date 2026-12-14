@@ -35,8 +35,9 @@ Every command takes `--json` (report schema v1) and `--catalog <dir>`. Full flag
 
 ### Catalog and profiles
 
-- Catalog v1 is built in: 30 entries. That is the 25 PRD Appendix E packages, plus the container-runtime choice members (`orbstack`, `colima`, `docker-desktop`), the `docker` and `docker-compose` helpers that Colima requires, and the detection-only `gemini-cli`. When Gemini CLI is found, the scan reports that it is superseded by Antigravity CLI.
-- Profiles: `agentic-factory` (includes `base-dev`; optional items off by default) and `base-dev`.
+- Catalog v1 is built in: it started with 31 entries. That is the 25 PRD Appendix E packages, plus the container-runtime choice members (`orbstack`, `colima`, `docker-desktop`), the `docker` and `docker-compose` helpers that Colima requires, and the detection-only `gemini-cli`. When Gemini CLI is found, the scan reports that it is superseded by Antigravity CLI.
+- Development languages (2026-12-14, design §2b): 33 more entries, so the catalog has 64. On by default: Java (Temurin 25), JavaScript (Node 24), TypeScript 7, Go and Rust, with their build tools and linters (Maven, Gradle, pnpm, ESLint, Prettier, golangci-lint) and the native toolchain. Off by default: Kotlin, C# (.NET SDK), Zig, Python (with uv and Ruff), Carbon (report-only, experimental), C++ tools (CMake, Ninja, clang-format), Elixir, Deno, Bun, Lua, mise, Yarn, ShellCheck, shfmt, and the clients psql, sqlcmd, mysql, redis-cli and mongosh. Hermes Agent pulls in Python. The native toolchain is advisory: when it is missing, the plan warns and still installs the languages that need it.
+- Profiles: `agentic-factory` (includes `base-dev` and `dev-languages`; optional items off by default), `base-dev` and `dev-languages`.
 - Choice groups: `container-runtime` is single-select. Headless runs pick a member with `--with <member>`.
 - Five entitlement tools are marked `sign_in_required`, and the Summary lists their sign-in steps.
 

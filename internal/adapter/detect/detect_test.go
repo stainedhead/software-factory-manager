@@ -2,6 +2,7 @@ package detect
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -231,6 +232,62 @@ func TestPathDetectorOSProvenanceAndCLT(t *testing.T) {
 	// default shim dir; /usr/bin paths are OS provenance.
 	if d := NewPathDetector(nil, PathOptions{}); d.opts.ShimDir != "/usr/bin" || d.opts.VersionTimeout != VersionTimeout {
 		t.Error("default shim dir")
+	}
+}
+
+// The language entries add more macOS stubs: /usr/bin/cc, c++, clang,
+// clang++, make and python3 are CLT shims, and /usr/bin/java and javac
+// open a "install a JDK" dialog when no JDK is installed.
+func TestPathDetectorMacOSStubs(t *testing.T) {
+	world := fakeworld.World{Rules: []fakeworld.Rule{
+		{Cmd: "cc", Stdout: "Apple clang version 17.0.0 (clang-1700.0.13.5)\n"},
+		{Cmd: "python3", Stdout: "Python 3.9.6\n"},
+		{Cmd: "java", Stderr: "openjdk version \"25.0.1\" 2025-10-21 LTS\n"},
+	}}
+	f := testkit.NewFake(t, world, "cc", "python3", "java")
+	entries := []catalog.Entry{
+		cli("native-toolchain", []string{"cc"}, &catalog.VersionProbe{Cmd: []string{"cc", "--version"}, Regex: `(\d+\.\d+\.\d+)`}, nil),
+		cli("python", []string{"python3"}, &catalog.VersionProbe{Cmd: []string{"python3", "--version"}, Regex: `Python (\S+)`}, nil),
+		cli("java", []string{"java"}, &catalog.VersionProbe{Cmd: []string{"java", "-version"}, Regex: `version "([^"]+)"`}, nil),
+	}
+	emptyJVMs, withJDK := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(withJDK, "temurin-25.jdk"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	yes, no := true, false
+	tests := []struct {
+		name   string
+		plat   string
+		clt    *bool
+		jvmDir string
+		want   map[string]string // found package -> version
+	}{
+		{"darwin without CLT or JDK runs nothing", "darwin", &no, emptyJVMs, map[string]string{}},
+		{"darwin with CLT, no JDK: java stub never runs", "darwin", &yes, emptyJVMs, map[string]string{"native-toolchain": "17.0.0", "python": "3.9.6"}},
+		{"darwin with a JDK runs java", "darwin", &no, withJDK, map[string]string{"java": "25.0.1"}},
+		{"darwin with a missing JVM dir: java stub never runs", "darwin", &yes, filepath.Join(emptyJVMs, "nope"), map[string]string{"native-toolchain": "17.0.0", "python": "3.9.6"}},
+		{"linux runs everything", "linux", nil, emptyJVMs, map[string]string{"native-toolchain": "17.0.0", "python": "3.9.6", "java": "25.0.1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := NewPathDetector(newRecorder(), PathOptions{ShimDir: f.Dir, JVMDir: tt.jvmDir}).Detect(context.Background(), entries,
+				scan.Env{Platform: platform.Platform{OS: tt.plat}, CLT: tt.clt, Path: []string{f.Dir}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := map[string]string{}
+			for _, d := range got {
+				if d.Found {
+					found[d.PackageID] = d.Version
+				}
+			}
+			if !maps.Equal(found, tt.want) {
+				t.Errorf("found = %v, want %v", found, tt.want)
+			}
+		})
+	}
+	if d := NewPathDetector(nil, PathOptions{}); d.opts.JVMDir != "/Library/Java/JavaVirtualMachines" {
+		t.Errorf("default JVM dir = %q", d.opts.JVMDir)
 	}
 }
 

@@ -1,0 +1,37 @@
+# Development languages, included by agentic-factory (design §2b, J,
+# 2026-12-14). Required entries are on by default; optional ones start
+# unticked in the TUI and are added headless with --with <id>. Each
+# language's build tools, linters and formatters come through its requires
+# in catalog.yaml, so they are planned only when the language is selected.
+# JavaScript is the node entry in base-dev (Node 24 with npm); git, gh and
+# sqlite are in base-dev too. Goose is installed through mise, not here.
+apiVersion: facman/v1
+profile: dev-languages
+description: Development languages, with their build tools, linters and formatters
+packages:
+  # on by default
+  - java
+  - node
+  - typescript
+  - go
+  - rust
+  # off by default
+  - kotlin: { optional: true }
+  - dotnet-sdk: { optional: true }
+  - zig: { optional: true }
+  - python: { optional: true }
+  - carbon: { optional: true }
+  - cmake: { optional: true }
+  - elixir: { optional: true }
+  - deno: { optional: true }
+  - bun: { optional: true }
+  - lua: { optional: true }
+  - mise: { optional: true }
+  - yarn: { optional: true }
+  - shellcheck: { optional: true }
+  - shfmt: { optional: true }
+  - psql: { optional: true }
+  - sqlcmd: { optional: true }
+  - mysql-client: { optional: true }
+  - redis-cli: { optional: true }
+  - mongosh: { optional: true }

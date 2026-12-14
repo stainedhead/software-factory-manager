@@ -2,12 +2,13 @@
 
 User-facing documentation for `facman`, the **Agentic Software Factory Manager**. It covers how to install `facman`, give a machine or CI runner the same toolset every time, and set up each tool from files you can check into git. For engineering docs see [../docs/](../docs/).
 
-> **Status:** [Getting started](getting-started.md), [Usage examples](usage-examples.md) and [Configuration](configuration.md) describe what ships today (Increment 1: the TUI, `scan`, `plan`, `apply`, `status`, `doctor`). The other guides describe features that are designed (design v0.4) but arrive in later increments: configuration lists (`-cl`) in Increment 3, templates and `validate` in Increment 4, and per-tool setup flags in Increment 5. Using those flags today exits 64 and names the increment. Where a tool's own format is not officially documented, it is marked ⚠.
+> **Status:** [Getting started](getting-started.md), [Usage examples](usage-examples.md), [Development languages](development-languages.md) and [Configuration](configuration.md) describe what ships today (Increment 1: the TUI, `scan`, `plan`, `apply`, `status`, `doctor`). The other guides describe features that are designed (design v0.4) but arrive in later increments: configuration lists (`-cl`) in Increment 3, templates and `validate` in Increment 4, and per-tool setup flags in Increment 5. Using those flags today exits 64 and names the increment. Where a tool's own format is not officially documented, it is marked ⚠.
 
 | You want to… | Read |
 |---|---|
 | Install `facman`, or run it straight from the repo, and do a first scan, plan and install | [Getting started](getting-started.md) |
 | Find a worked example: `--json` scripting, optional packages, custom catalogs, conflicts, Linux and WSL | [Usage examples](usage-examples.md) |
+| See which languages, build tools and linters are installed, and add more | [Development languages](development-languages.md) |
 | Look up a flag, environment variable, state path or exit code | [Configuration](configuration.md) |
 | Check detection on real lab Macs (I1-16), run the clean-machine bootstrap, or capture real `brew` output | [Field check](field-check.md) |
 | *(Increment 3)* Make a machine (or CI runner) get the same tools every time | [Configuration lists (`-cl`)](configuration-list.md) |
