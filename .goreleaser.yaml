@@ -20,3 +20,12 @@ checksum:
 
 changelog:
   use: github
+
+release:
+  header: |
+    Agentic Software Factory Manager (`facman`) {{ .Tag }}.
+    {{ if not .PreviousTag }}
+    This is the first published release, so the changelog below lists every commit since the project began.
+    {{ end }}
+
+    Download the archive for your platform and verify it against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#download-a-release-binary) for install steps.
