@@ -39,7 +39,7 @@ Use the `Makefile`; do not invent ad-hoc invocations.
 | `make fmt` | `gofmt -w .` |
 | `make cover` | Tests with coverage report; target **≥ 80%** overall, new code fully covered |
 | `make archcheck` | Check the Clean Architecture import rules above (`scripts/archcheck`) |
-| `make doccheck` | Check that every `.PHONY` target has a row in this table and every later-increment user guide carries its status note (`scripts/doccheck`) |
+| `make doccheck` | Check that every `.PHONY` target has a row in this table, every later-increment user guide carries its status note, and no install doc names a fixed `facman` release (`scripts/doccheck`) |
 | `make fuzz` | Fuzz each external-input parser for `FUZZTIME` (default 10 s); CI runs it on Linux. Commit a crasher's `testdata/fuzz/<FuzzName>/` file with the fix |
 | `make check` | fmt + lint + archcheck + doccheck + test — must pass before every commit |
 
@@ -100,6 +100,7 @@ Rules:
 - **Releases are tags.** Cut a release with an annotated semver tag (`git tag -a v0.1.0 -m ...` then push it). Never build or publish release artifacts by hand. The version is injected into `facman --version` at build time.
 - **Contract tests gate releases.** Once the catalog and format contracts exist, no release ships unless they pass against the pinned tool versions (see `docs/design/`). A nightly job against latest tool releases will be added then.
 - **Not yet in place:** binary signing and notarization, and the nightly job. Add them as the design calls for them and record the decision in `docs/architecture-decision-record.md`.
+- **No release numbers in install docs.** The version is only the git tag, so a number written in the docs goes stale. Write `X.Y.Z`, or look up the latest release as the root README does; `make doccheck` fails on a fixed one.
 - **Installers.** `scripts/install/install.sh` (the curl installer) and the `homebrew_casks` entry in `.goreleaser.yaml` must keep matching the archive names (`facman_<version>_<os>_<arch>.tar.gz`) and `checksums.txt`. Change all three together; the script's tests in `scripts/install/` run in `make test`.
 - Keep workflow files and `.goreleaser.yaml` documented in `.github/WORKFLOWS.md`, and update it when they change.
 

@@ -12,6 +12,8 @@ packages:
   - github-copilot-app: { optional: true }
   - antigravity-cli
   - codex
+  - opencode: { optional: true }
+  - omp: { optional: true }
   - uv
   - jq
   - ripgrep

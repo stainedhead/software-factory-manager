@@ -1,7 +1,8 @@
 // Command doccheck checks that the docs keep up with the repo (review
 // FR-015, FR-018): every .PHONY target of the Makefile has a row in
 // AGENTS.md's Commands table, and every user guide for a later increment
-// says so within its first three lines. Run it from the repository root
+// says so within its first three lines. It also checks that the install docs
+// name no facman release number, which would go stale with the next tag. Run it from the repository root
 // (make doccheck); it exits 1 naming each problem.
 package main
 
@@ -25,9 +26,16 @@ var FutureGuides = []string{
 	"user-docs/templates-and-validation.md",
 }
 
+// releaseDocs are the files that tell users how to download a release.
+var releaseDocs = []string{"README.md", "user-docs/*.md", "scripts/install/*.md", "scripts/install/*.sh", "scripts/dmg/*.md", "scripts/dmg/*.txt"}
+
 var (
 	phonyRe  = regexp.MustCompile(`(?m)^\.PHONY:(.*)$`)
 	statusRe = regexp.MustCompile(`\*\*Status: planned for Increment \d+\.\*\*.*exits? 64 until then`)
+	// releaseRe matches a fixed facman release where a reader would copy it:
+	// the installer's option and variable, a VERSION= line, an archive name, a
+	// download link or a tag. "From v1.4.0 on" is history, and stays true.
+	releaseRe = regexp.MustCompile("(?:install\\.sh .*--version[ =]|-- --version[ =]|\\bFACMAN_VERSION=|\\bVERSION=|\\bfacman_|/releases/download/|\\btag `)[\"']?v?\\d+\\.\\d+")
 )
 
 func main() {
@@ -50,7 +58,8 @@ func report(w io.Writer, problems []string) int {
 	return 0
 }
 
-// check reads the Makefile, AGENTS.md and the future guides from fsys.
+// check reads the Makefile, AGENTS.md, the future guides and the install
+// docs from fsys.
 func check(fsys fs.FS) ([]string, error) {
 	mk, err := fs.ReadFile(fsys, "Makefile")
 	if err != nil {
@@ -70,7 +79,36 @@ func check(fsys fs.FS) ([]string, error) {
 			problems = append(problems, p)
 		}
 	}
+	for _, name := range []string{"README.md", "scripts/install/install.sh"} {
+		if _, err := fs.Stat(fsys, name); err != nil {
+			return nil, fmt.Errorf("reading %s: %w", name, err)
+		}
+	}
+	for _, pattern := range releaseDocs {
+		names, err := fs.Glob(fsys, pattern)
+		if err != nil {
+			return nil, fmt.Errorf("listing %s: %w", pattern, err)
+		}
+		for _, name := range names {
+			b, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return nil, fmt.Errorf("reading %s: %w", name, err)
+			}
+			problems = append(problems, releaseProblems(name, string(b))...)
+		}
+	}
 	return problems, nil
+}
+
+// releaseProblems names every line of text that has a fixed facman release.
+func releaseProblems(name, text string) []string {
+	var problems []string
+	for i, line := range strings.Split(text, "\n") {
+		if m := releaseRe.FindString(line); m != "" {
+			problems = append(problems, fmt.Sprintf("%s:%d: %q names a fixed facman release, which goes stale with the next tag; use X.Y.Z or look up the latest", name, i+1, m))
+		}
+	}
+	return problems
 }
 
 // commandsTable returns the text of AGENTS.md's "## Commands" section.

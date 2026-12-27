@@ -62,7 +62,7 @@ Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) u
 | Apple silicon (M1 or later) | [facman-macos-apple-silicon.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-apple-silicon.dmg) |
 | Intel | [facman-macos-intel.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-intel.dmg) |
 
-Disk images ship with every release after v1.3.0; v1.3.0 and earlier have only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
+Disk images ship from v1.4.0 on; earlier releases have only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
 
 `facman` is a command-line tool, so there is no app to drag to Applications. Open the disk image, then install from Terminal:
 
@@ -89,7 +89,7 @@ To read the script before running it, download it first:
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/stainedhead/software-factory-manager/main/scripts/install/install.sh
 less install.sh
-bash install.sh --version 1.2.1                   # pin a release; default: latest
+bash install.sh --version X.Y.Z                   # pin a release; default: latest
 bash install.sh --dir /usr/local/bin --sudo       # system-wide; sudo runs only for the copy
 ```
 
@@ -99,7 +99,7 @@ bash install.sh --dir /usr/local/bin --sudo       # system-wide; sudo runs only 
 | `--dir DIR` | `FACMAN_INSTALL_DIR` | `~/.local/bin` |
 | `--sudo` | `FACMAN_USE_SUDO=1` | off: a directory you cannot write to is an error, never a silent `sudo` |
 
-Through a pipe, pass options after `bash -s --`, for example `curl -fsSL <url> | bash -s -- --version 1.2.1`. If `~/.local/bin` is not on your `PATH`, the script prints the line to add. From the next release on, each release also carries its own copy of `install.sh`.
+Through a pipe, pass options after `bash -s --`, for example `curl -fsSL <url> | bash -s -- --version X.Y.Z`. If `~/.local/bin` is not on your `PATH`, the script prints the line to add. Release numbers are on the [releases page](https://github.com/stainedhead/software-factory-manager/releases). From v1.3.0 on, each release also carries its own copy of `install.sh`.
 
 ### Homebrew
 
@@ -116,7 +116,7 @@ GoReleaser publishes a cask (`Casks/facman.rb`) to the tap on every release. Nam
 
 Release binaries are built by [GoReleaser](.goreleaser.yaml) when a `v*` tag is pushed, and published with a `checksums.txt` file on [GitHub Releases](https://github.com/stainedhead/software-factory-manager/releases) ([latest release](https://github.com/stainedhead/software-factory-manager/releases/latest)).
 
-For Linux, WSL 2 and scripted installs, each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `v1.2.1` gives `1.2.1`).
+For Linux, WSL 2 and scripted installs, each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `vX.Y.Z` gives `X.Y.Z`).
 
 | Platform | Archive |
 |---|---|
@@ -126,7 +126,9 @@ For Linux, WSL 2 and scripted installs, each release has one `.tar.gz` archive p
 | Linux and WSL 2, ARM64 | `facman_<version>_linux_arm64.tar.gz` |
 
 ```sh
-VERSION=1.2.1                     # the release you want
+# The latest release. To pin one, set VERSION=X.Y.Z instead.
+VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/stainedhead/software-factory-manager/releases/latest)
+VERSION=${VERSION##*/v}
 OS=darwin ARCH=arm64              # darwin or linux; amd64 or arm64
 curl -LO "https://github.com/stainedhead/software-factory-manager/releases/download/v${VERSION}/facman_${VERSION}_${OS}_${ARCH}.tar.gz"
 curl -LO "https://github.com/stainedhead/software-factory-manager/releases/download/v${VERSION}/checksums.txt"
@@ -149,7 +151,7 @@ xattr -d com.apple.quarantine facman     # the extracted binary; "No such xattr"
 Requires Go 1.27 or later.
 
 ```sh
-# Install the latest main into $(go env GOPATH)/bin
+# Install the latest release into $(go env GOPATH)/bin (use @main for the newest code)
 go install github.com/stainedhead/software-factory-manager/cmd/facman@latest
 
 # Or run it from a checkout without installing
@@ -233,6 +235,8 @@ Install sources are Homebrew formulae and casks on both macOS and Linux unless n
 | Paperclip agent orchestration server | `paperclip` | npm `paperclipai`, run as a user service; needs the npm backend (Increment 2) | On |
 | GitHub Copilot app | `github-copilot-app` | Cask `github-copilot-app` | Off |
 | T3 Code (beta) | `t3-code` | Cask `t3-code` | Off |
+| OpenCode | `opencode` | Formula `opencode` | Off |
+| OMP (oh-my-pi) | `omp` | Tap formula `can1357/tap/omp`, trusted per item | Off |
 
 Gemini CLI is detected but never installed: Antigravity CLI supersedes it.
 

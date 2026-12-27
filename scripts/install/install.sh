@@ -15,7 +15,7 @@
 #   --sudo            use sudo when DIR is not writable, e.g. --dir /usr/local/bin      (FACMAN_USE_SUDO=1)
 #   -h, --help        show this help
 #
-# Pass options through a pipe with: curl -fsSL <url> | bash -s -- --version 1.2.1
+# Pass options through a pipe with: curl -fsSL <url> | bash -s -- --version X.Y.Z
 set -euo pipefail
 
 REPO="stainedhead/software-factory-manager"
@@ -39,7 +39,7 @@ Usage: install.sh [--version X.Y.Z] [--dir DIR] [--sudo]
   --sudo            use sudo when DIR is not writable               (FACMAN_USE_SUDO=1)
   -h, --help        show this help
 
-Through a pipe: curl -fsSL <url> | bash -s -- --version 1.2.1
+Through a pipe: curl -fsSL <url> | bash -s -- --version X.Y.Z
 USAGE
 }
 

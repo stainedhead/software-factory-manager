@@ -45,7 +45,7 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 	fr040 := []string{"claude-code", "claude-desktop", "copilot-cli", "github-copilot-app", "antigravity-cli", "codex",
 		"hermes-agent", "orca", "t3-code", "paperclip", "git", "gh", "tmux", "visual-studio-code", "iterm2", "sqlite",
 		"node", "awscli", "uv", "jq", "ripgrep", "container-runtime", "session-manager-plugin", "gcloud-cli", "azure-cli"}
-	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli", "ollama", "omlx"}
+	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli", "ollama", "omlx", "opencode", "omp"}
 	all := append(append(append([]string{}, fr040...), extras...), languageEntries...)
 	for _, id := range all {
 		entry(t, c, id)
@@ -70,6 +70,15 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 	orca := entry(t, c, "orca").Install[platform.Darwin][0]
 	if orca.ID != "stablyai/orca/orca" || orca.Tap != "stablyai/orca" || orca.Trust != catalog.TrustItem || orca.Backend != catalog.BackendBrewCask {
 		t.Errorf("orca step = %+v", orca)
+	}
+	for _, k := range []platform.Key{platform.Darwin, platform.Linux} {
+		omp := entry(t, c, "omp").Install[k][0]
+		if omp.ID != "can1357/tap/omp" || omp.Tap != "can1357/tap" || omp.Trust != catalog.TrustItem || omp.Backend != catalog.BackendBrewFormula {
+			t.Errorf("omp %s step = %+v", k, omp)
+		}
+		if oc := entry(t, c, "opencode").Install[k][0]; oc.ID != "opencode" || oc.Tap != "" || oc.Backend != catalog.BackendBrewFormula {
+			t.Errorf("opencode %s step = %+v", k, oc)
+		}
 	}
 	if h := entry(t, c, "hermes-agent").Install[platform.Darwin][0]; h.ID != "hermes-agent" {
 		t.Errorf("hermes step = %+v", h)
@@ -155,6 +164,12 @@ func TestEmbeddedAvailability(t *testing.T) {
 	}{
 		{"claude-code", darwin, true, true, ""},
 		{"claude-code", wsl, true, true, ""},
+		{"opencode", darwin, true, true, ""},
+		{"opencode", headless, true, true, ""},
+		{"opencode", wsl, true, true, ""},
+		{"omp", darwin, true, true, ""},
+		{"omp", headless, true, true, ""},
+		{"omp", wsl, true, true, ""},
 		{"paperclip", darwin, true, false, "needs the npm backend (Increment 2)"},
 		{"iterm2", linux, false, false, ""},
 		{"claude-desktop", linux, true, false, "not installable through Homebrew"},
@@ -214,7 +229,7 @@ func TestEmbeddedProfiles(t *testing.T) {
 			t.Errorf("%s should be on by default: %+v", id, it)
 		}
 	}
-	optional := []string{"github-copilot-app", "container-runtime", "ollama", "omlx", "session-manager-plugin", "gcloud-cli", "azure-cli", "t3-code"}
+	optional := []string{"github-copilot-app", "container-runtime", "opencode", "omp", "ollama", "omlx", "session-manager-plugin", "gcloud-cli", "azure-cli", "t3-code"}
 	for _, id := range optional {
 		if it, ok := d.Item(id); !ok || it.Required || it.Selected {
 			t.Errorf("%s should be optional and off: %+v", id, it)

@@ -6,17 +6,15 @@ Active feature specs live here; completed ones move to `specs/archive/` (via `/a
 
 ## Active specs
 
-| Spec | Scope | Status |
-|---|---|---|
-| [261214-development-languages/](261214-development-languages/README.md) | Development languages, with build tools, linters and formatters, in the built-in catalog | Implemented; archive after the pull request merges |
-| [261227-local-llm-hosts/](261227-local-llm-hosts/README.md) | Ollama and oMLX as default-off local LLM hosts, below the container runtime on the Plan screen | Implemented; archive after the pull request merges |
-
-Increment 1 and its review fixes are both complete and archived under [archive/](archive/README.md).
+None. Increment 1 and its review fixes are both complete and archived under [archive/](archive/README.md).
 
 ## Archived specs
 
 | Spec | Scope | Archived |
 |---|---|---|
+| [archive/261227-optional-agents/](archive/261227-optional-agents/README.md) | OpenCode and OMP (oh-my-pi) as default-off agents | 2026-12-27, 100% complete |
+| [archive/261227-local-llm-hosts/](archive/261227-local-llm-hosts/README.md) | Ollama and oMLX as default-off local LLM hosts, below the container runtime on the Plan screen | 2026-12-27, 100% complete |
+| [archive/261214-development-languages/](archive/261214-development-languages/README.md) | Development languages, with build tools, linters and formatters, in the built-in catalog | 2026-12-27, 100% complete |
 | [archive/261114-software-factory-manager/](archive/261114-software-factory-manager/) | `facman` Increment 1 (Phase 0 + Phase 1 MVP): detect, plan and install brew packages safely, from the TUI and the CLI | 2026-11-14, 100% complete |
 | [archive/261114-software-factory-manager/261114-software-factory-manager-auto-review/](archive/261114-software-factory-manager/261114-software-factory-manager-auto-review/) | Increment 1 review fixes: 26 requirements from the Step 5 code review (kept inside the Increment 1 archive) | 2026-11-14; 21 done, 3 partly done, 2 deferred (see its implementation-notes.md) |
 

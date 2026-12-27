@@ -151,6 +151,52 @@ packages:
           id: codex
     version_policy: track
 
+  opencode:
+    display: OpenCode
+    category: agent-cli
+    kind: cli
+    detect:
+      commands: [opencode]
+      npm_package: "@opencode/cli"   # 2.x; 1.x was opencode-ai
+      version: { cmd: [opencode, --version], regex: '(\d+\.\d+\.\d+\S*)' }
+      provenance:
+        brew: "{brew_prefix}/Cellar/opencode/**"
+        npm: "{npm_prefix}/lib/node_modules/*opencode*/**"
+        script: "~/.opencode/bin/**"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: opencode             # homebrew-core; no Intel Mac bottle, so Intel builds from source
+      linux:
+        - backend: brew-formula
+          id: opencode
+    version_policy: track          # brew upgrade, not `opencode upgrade`
+
+  omp:
+    display: OMP (oh-my-pi)
+    category: agent-cli
+    kind: cli
+    detect:
+      commands: [omp]
+      npm_package: "@oh-my-pi/pi-coding-agent"
+      version: { cmd: [omp, --version], regex: '(\d+\.\d+\.\d+\S*)' }   # prints omp/19.8.12
+      provenance:
+        brew: "{brew_prefix}/Cellar/omp/**"
+        npm: "{npm_prefix}/lib/node_modules/@oh-my-pi/pi-coding-agent/**"
+        script: "~/.local/bin/omp"
+    install:
+      darwin:
+        - backend: brew-formula
+          id: can1357/tap/omp      # the vendor's tap; not in homebrew-core
+          tap: can1357/tap
+          trust: item
+      linux:
+        - backend: brew-formula
+          id: can1357/tap/omp
+          tap: can1357/tap
+          trust: item
+    version_policy: track          # brew upgrade, not `omp update`
+
   hermes-agent:
     display: Hermes Agent (Nous Research)
     category: agent-cli

@@ -29,6 +29,14 @@ facman apply --profile agentic-factory --with colima      # container runtime: p
 
 `colima` brings its `docker` and `docker-compose` helpers with it, ordered first. `--with container-runtime` on its own is exit 3 and lists the members (`orbstack`, `colima`, `docker-desktop`). In the TUI, use `facman --with t3-code`, or tick the item on the Plan screen.
 
+Two more coding agents are optional: [OpenCode](https://opencode.ai/) and [OMP (oh-my-pi)](https://omp.sh/):
+
+```sh
+facman plan --profile agentic-factory --with opencode --with omp
+```
+
+OpenCode comes from homebrew-core. OMP comes from its author's own tap, so the plan also shows a tap and a trust step ([below](#third-party-taps-and-trust-orca-omp)). Homebrew has no Intel Mac build of OpenCode, so an Intel Mac compiles it from source, which is slow. `facman` does not configure either agent: start `opencode` and use `/connect`, or start `omp` and follow its setup wizard, to add a model provider.
+
 The local LLM hosts are separate items, not a choice group, so you can add both on a Mac with Apple silicon:
 
 ```sh
@@ -96,15 +104,17 @@ Not installed:
 
 `facman` will not install over files it does not own, and it never uses `--force`. Ask `doctor` or the TUI's `i` panel for the evidence: the `ls -l` line, the file type, the symlink target, and whether the link is dangling. Then fix it yourself. Typically that means removing a dangling link, or uninstalling the other copy with the tool that installed it. Run the plan again afterwards. The rest of a run proceeds without the conflicting package and its dependents, and `apply` exits 1.
 
-## Third-party taps and trust (Orca)
+## Third-party taps and trust (Orca, OMP)
 
 Orca lives in the `stablyai/orca` tap. Homebrew 6 and later require trust for third-party taps, so the plan shows three separate steps, all covered by your one consent:
 
 ```
- 7. orca  brew tap stablyai/orca
- 8. orca  brew trust --cask stablyai/orca/orca   [after 7]
- 9. orca  brew install --cask stablyai/orca/orca   [may ask for sudo; after 8]
+10. orca  brew tap stablyai/orca
+11. orca  brew trust --cask stablyai/orca/orca   [after 10]
+12. orca  brew install --cask stablyai/orca/orca   [may ask for sudo; after 11]
 ```
+
+OMP works the same way from the `can1357/tap` tap, as a formula (`brew trust --formula can1357/tap/omp`), but only when you pick it: it is off by default.
 
 Trust is granted for the item only, never for the whole tap. `facman doctor` reports an installed tap item that is not trusted (exit 2), with the exact `brew trust` command.
 
