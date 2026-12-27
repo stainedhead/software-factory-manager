@@ -448,3 +448,49 @@ func TestConcurrentFirstOpen(t *testing.T) {
 		t.Errorf("machine_id rows = %d, %v; want 1", ids, err)
 	}
 }
+
+// TestOpenWaitsForWALSwitch opens a fresh file while another connection holds
+// its write lock. Switching to WAL upgrades a read lock to a write lock, and
+// SQLite reports that conflict at once, without honouring busy_timeout, so
+// Open has to retry by itself.
+func TestOpenWaitsForWALSwitch(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "state.db")
+	other, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Close() }()
+	other.SetMaxOpenConns(1) // the transaction below spans calls
+	for _, q := range []string{`CREATE TABLE t(x)`, `BEGIN IMMEDIATE`} {
+		if _, err := other.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+
+	short, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	if s, err := Open(short, path, nil); err == nil {
+		_ = s.Close()
+		t.Fatal("Open succeeded while another connection held the write lock")
+	}
+
+	released := make(chan error, 1)
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		_, err := other.ExecContext(ctx, `COMMIT`)
+		released <- err
+	}()
+	s, err := Open(ctx, path, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	if err := <-released; err != nil {
+		t.Fatal(err)
+	}
+	var mode string
+	if err := s.db.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&mode); err != nil || mode != "wal" {
+		t.Errorf("journal mode = %q, %v; want wal", mode, err)
+	}
+}
