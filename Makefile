@@ -1,4 +1,4 @@
-.PHONY: build build-all test integration lint fmt cover archcheck doccheck fuzz check
+.PHONY: build build-all test integration lint fmt cover archcheck doccheck fuzz dmg check
 
 LDFLAGS := -X main.version=$(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 PLATFORMS := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64
@@ -14,6 +14,11 @@ build-all:
 		echo "building $$os/$$arch"; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -ldflags "$(LDFLAGS)" -o bin/$$os-$$arch/facman ./cmd/facman || exit 1; \
 	done
+
+# Dry run of the release, macOS only (hdiutil): the disk images land in dist/dmg/,
+# the archives and checksums.txt in dist/. Needs goreleaser v2. Publishes nothing.
+dmg:
+	goreleaser release --snapshot --clean
 
 test:
 	go test -race ./...

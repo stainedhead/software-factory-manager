@@ -10,6 +10,12 @@ builds:
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{ .Version }}
+    hooks:
+      # Package each darwin binary as a disk image in dist/dmg (does nothing for linux).
+      # It needs hdiutil, so releases run on macOS.
+      post:
+        - cmd: ./scripts/dmg/build.sh {{ .Os }} {{ .Arch }} "{{ .Path }}" dist/dmg
+          output: true
 
 archives:
   - formats: [tar.gz]
@@ -17,6 +23,8 @@ archives:
 
 checksum:
   name_template: checksums.txt
+  extra_files:
+    - glob: ./dist/dmg/*.dmg
 
 changelog:
   use: github
@@ -25,13 +33,18 @@ release:
   # Attach the curl installer so each release carries the script that matches it.
   extra_files:
     - glob: ./scripts/install/install.sh
+    - glob: ./dist/dmg/*.dmg
   header: |
     Agentic Software Factory Manager (`facman`) {{ .Tag }}.
     {{ if not .PreviousTag }}
     This is the first published release, so the changelog below lists every commit since the project began.
     {{ end }}
 
-    Install with `brew install --cask stainedhead/tap/facman`, with the curl installer, or by downloading the archive for your platform and verifying it against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#install) for each way.
+    **Mac:** download the disk image for your processor, [Apple silicon](https://github.com/stainedhead/software-factory-manager/releases/download/{{ .Tag }}/facman-macos-apple-silicon.dmg) or [Intel](https://github.com/stainedhead/software-factory-manager/releases/download/{{ .Tag }}/facman-macos-intel.dmg), open it and follow `INSTALL.txt`.
+
+    **Linux, WSL 2, or the command line:** use the curl installer, `brew install --cask stainedhead/tap/facman`, or the `.tar.gz` archive for your platform.
+
+    Verify downloads against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#install) for install steps.
 
 # Homebrew tap: GoReleaser writes Casks/facman.rb to stainedhead/homebrew-tap on each
 # release (a cask, because GoReleaser deprecated formulae for prebuilt binaries in v2.10).

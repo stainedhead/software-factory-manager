@@ -55,6 +55,27 @@ The phased plan is in the [design](docs/design/software-factory-installer-design
 
 Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) user account. Homebrew is not required in advance: if it is missing, `facman` offers to install it with the official installer.
 
+### macOS disk image (DMG)
+
+| Your Mac | Direct download (latest release) |
+|---|---|
+| Apple silicon (M1 or later) | [facman-macos-apple-silicon.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-apple-silicon.dmg) |
+| Intel | [facman-macos-intel.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-intel.dmg) |
+
+Disk images ship with every release after v1.2.1; v1.2.1 itself has only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
+
+`facman` is a command-line tool, so there is no app to drag to Applications. Open the disk image, then install from Terminal:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo cp /Volumes/facman/facman /usr/local/bin/facman       # or any directory on your PATH
+sudo xattr -d com.apple.quarantine /usr/local/bin/facman   # see below
+facman --version
+hdiutil detach /Volumes/facman                             # eject the disk image
+```
+
+The binary is not yet signed or notarized by Apple, so macOS blocks a copy downloaded with a browser until the `xattr` line removes its quarantine flag. "No such xattr" means the flag was not set, and is fine. To verify the download first, get `checksums.txt` from the same [release](https://github.com/stainedhead/software-factory-manager/releases/latest) and run `shasum -a 256 --ignore-missing -c checksums.txt` in the download folder.
+
 ### Install script (curl)
 
 The quickest way onto a lab machine. The [install script](scripts/install/install.sh) detects macOS or Linux (WSL 2 included) and amd64 or arm64 (on Apple silicon it picks the native build, even under Rosetta), downloads the matching archive from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest), verifies its SHA-256 against `checksums.txt`, and installs `facman` into `~/.local/bin`. It needs only `curl`, `tar` and `sha256sum` or `shasum`, and never needs root.
@@ -91,11 +112,11 @@ brew upgrade --cask facman                     # later releases
 
 GoReleaser publishes a cask (`Casks/facman.rb`) to the tap on every release. Naming the cask in full also trusts that one item under Homebrew 6 tap trust, so no `brew trust` step is needed. The cask clears the macOS quarantine attribute after install, because the binary is not signed or notarized. On Linux it needs a Homebrew with cask support for Linux; if `brew install --cask` fails there, use the install script.
 
-### Download a release binary
+### Download a release archive
 
 Release binaries are built by [GoReleaser](.goreleaser.yaml) when a `v*` tag is pushed, and published with a `checksums.txt` file on [GitHub Releases](https://github.com/stainedhead/software-factory-manager/releases) ([latest release](https://github.com/stainedhead/software-factory-manager/releases/latest)).
 
-Each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `v1.2.1` gives `1.2.1`).
+For Linux, WSL 2 and scripted installs, each release has one `.tar.gz` archive per platform. `<version>` is the tag without its leading `v` (tag `v1.2.1` gives `1.2.1`).
 
 | Platform | Archive |
 |---|---|
