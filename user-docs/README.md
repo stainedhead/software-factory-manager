@@ -6,7 +6,7 @@ User-facing documentation for `facman`, the **Agentic Software Factory Manager**
 
 | You want to… | Read |
 |---|---|
-| Install `facman`, or run it straight from the repo, and do a first scan, plan and install | [Getting started](getting-started.md) |
+| Install `facman` (install script, Homebrew, release archive or source), and do a first scan, plan and install | [Getting started](getting-started.md) |
 | Find a worked example: `--json` scripting, optional packages, custom catalogs, conflicts, Linux and WSL | [Usage examples](usage-examples.md) |
 | See which languages, build tools and linters are installed, and add more | [Development languages](development-languages.md) |
 | Look up a flag, environment variable, state path or exit code | [Configuration](configuration.md) |
