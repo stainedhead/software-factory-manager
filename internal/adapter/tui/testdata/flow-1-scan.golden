@@ -5,7 +5,7 @@ Machine:  darwin/arm64
 Homebrew: /opt/homebrew/bin/brew; 4.6.0
 Node:     24.1.0; brew
 
-Scanned 13 catalog packages: 9 absent, 1 conflict, 1 foreign, 1 managed, 1 unavailable-here.
+Scanned 15 catalog packages: 11 absent, 1 conflict, 1 foreign, 1 managed, 1 unavailable-here.
 
 Findings:
   info: gemini-cli is installed; it is superseded by antigravity-cli

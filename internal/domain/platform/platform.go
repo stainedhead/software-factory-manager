@@ -18,6 +18,12 @@ const (
 // Valid reports whether k is a known platform key.
 func (k Key) Valid() bool { return k == Darwin || k == Linux || k == WSL }
 
+// CPU architectures, as in Platform.Arch.
+const (
+	ArchARM64 = "arm64"
+	ArchAMD64 = "amd64"
+)
+
 // Package managers named in Distro.PkgManager.
 const (
 	PkgManagerApt = "apt"

@@ -798,3 +798,41 @@ func TestPlanDevLanguages(t *testing.T) {
 		t.Errorf("plan output lacks the native toolchain warning:\n%s", out)
 	}
 }
+
+// Local LLM hosts (design §2c): off by default, both can be picked, each
+// platform gets its own Ollama cask, and oMLX is macOS-only.
+func TestPlanLLMHosts(t *testing.T) {
+	const ollamaApp, ollamaBin, omlx = "brew install --cask ollama-app", "brew install --cask ollama-binary", "brew install --cask omlx"
+	tests := []struct {
+		name string
+		m    machine
+		with []string
+		want []string
+		// out is text the plain plan must show.
+		out string
+	}{
+		{"off by default", machine{}, nil, nil, ""},
+		{"both on Apple silicon", machine{}, []string{"--with", "ollama", "--with", "omlx"}, []string{ollamaApp, omlx}, ollamaApp},
+		{"Ollama on headless Linux", machine{goos: "linux"}, []string{"--with", "ollama"}, []string{ollamaBin}, ollamaBin},
+		{"oMLX is not planned on Linux", machine{goos: "linux"}, []string{"--with", "omlx"}, nil, "oMLX runs only on Macs with Apple silicon"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, tt.m)
+			f.want(0, f.run(append([]string{"plan", "--json", "--profile", "agentic-factory"}, tt.with...)...))
+			var got []string
+			for _, a := range actions(f.doc()) {
+				if id := a["package_id"]; id == "ollama" || id == "omlx" {
+					got = append(got, argv(a, 0))
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("commands = %q, want %q", got, tt.want)
+			}
+			f.want(0, f.run(append([]string{"plan", "--profile", "agentic-factory"}, tt.with...)...))
+			if out := f.stdout.String() + f.stderr.String(); !strings.Contains(out, tt.out) {
+				t.Errorf("plan lacks %q:\n%s", tt.out, out)
+			}
+		})
+	}
+}

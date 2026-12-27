@@ -6,6 +6,9 @@ choose one (or none)
       container-runtime        choice           optional: none picked
   ( )   orbstack               absent
   ( )   colima                 absent
+local LLM hosts: tick any (or none)
+  [ ] ollama                   absent           optional in agentic-factory
+  [ ] omlx                     absent           optional in agentic-factory
 absent: missing, can be installed (4)
   [x] jq                       absent           required by agentic-factory
   [x] codex                    absent           required by agentic-factory

@@ -215,6 +215,8 @@ func (d *decoder) entry(id string, n *yaml.Node, path string) catalog.Entry {
 			e.Kind = catalog.Kind(d.str(f.value, fp))
 		case "platforms":
 			e.Platforms = d.keys(f.value, fp)
+		case "arch":
+			e.Arch = d.strList(f.value, fp)
 		case "detect":
 			e.Detect = d.detect(f.value, fp)
 		case "install":
