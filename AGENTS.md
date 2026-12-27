@@ -32,6 +32,7 @@ Use the `Makefile`; do not invent ad-hoc invocations.
 |---|---|
 | `make build` | Compile binaries from `./cmd/...` into `bin/` (produces `bin/facman`) |
 | `make build-all` | Cross-compile the release matrix (darwin/linux × amd64/arm64) into `bin/<os>-<arch>/facman`; CI runs it on Linux |
+| `make dmg` | Dry run of the release with GoReleaser, publishing nothing: disk images in `dist/dmg/`, archives and `checksums.txt` in `dist/`. macOS only (needs `hdiutil` and `goreleaser` v2); CI runs it on macOS |
 | `make test` | `go test -race ./...` |
 | `make integration` | The `TestIntegration*` tests with `-tags integration`, verbose: read-only checks against real Homebrew, which skip without Homebrew or as root. `FACMAN_INTEGRATION_MUTATE=1` (CI sets it on macOS only) also installs and removes GNU `hello`, and turns those skips into failures. Never set it on a machine you care about |
 | `make lint` | `golangci-lint run` (v2, config in `.golangci.yml`) |
@@ -90,8 +91,8 @@ Every push to `main` and every pull request runs the full pipeline; a release ru
 
 | Trigger | Workflow | What it does |
 |---|---|---|
-| Pull request, push to `main` | `.github/workflows/ci.yml` | `go mod tidy` check, `golangci-lint`, `make archcheck`, `make doccheck`, `make cover`, `make integration`, `make build` and a `facman --version` smoke test, on Linux and macOS; on Linux also `make fuzz` and `make build-all` |
-| Tag `v*` | `.github/workflows/release.yml` | `make check`, then GoReleaser builds linux/darwin (amd64, arm64) binaries and publishes them with checksums to GitHub Releases (`.goreleaser.yaml`) |
+| Pull request, push to `main` | `.github/workflows/ci.yml` | `go mod tidy` check, `golangci-lint`, `make archcheck`, `make doccheck`, `make cover`, `make integration`, `make build` and a `facman --version` smoke test, on Linux and macOS; on Linux also `make fuzz` and `make build-all`; on macOS also `make dmg` |
+| Tag `v*` | `.github/workflows/release.yml` | On macOS: `make check`, then GoReleaser builds linux/darwin (amd64, arm64) binaries and a macOS disk image per processor (`scripts/dmg`), and publishes them with checksums to GitHub Releases (`.goreleaser.yaml`) |
 
 Rules:
 - **CI must be green.** Direct pushes to `main` are allowed, but a red `main` is fixed before any other work.

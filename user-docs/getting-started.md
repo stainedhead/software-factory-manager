@@ -16,7 +16,18 @@ This guide takes you from a clone of the repository to a machine with the agenti
 
 ## 2. Get `facman`
 
-Build from source. `make build` produces one static binary with no runtime dependencies:
+**On a Mac**, download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.2.1 have only `.tar.gz` archives. Open the image, then in Terminal:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo cp /Volumes/facman/facman /usr/local/bin/facman
+sudo xattr -d com.apple.quarantine /usr/local/bin/facman   # not signed by Apple yet; "No such xattr" is fine
+facman --version
+```
+
+**On Linux or WSL 2**, or to script the install, use the `.tar.gz` archives. The [README](../README.md#download-a-release-archive) has the commands and how to verify a download.
+
+**From source**, `make build` produces one static binary with no runtime dependencies:
 
 ```sh
 git clone https://github.com/stainedhead/software-factory-manager.git
@@ -39,7 +50,7 @@ Or install into `$(go env GOPATH)/bin`:
 go install github.com/stainedhead/software-factory-manager/cmd/facman@latest
 ```
 
-Binaries built with `go run` and `go install` report the version `dev`. Tagged releases will publish binaries and checksums on GitHub Releases. None has been cut yet.
+Binaries built with `go run` and `go install` report the version `dev`. Release downloads report their version.
 
 ## 3. First scan: see what you already have
 

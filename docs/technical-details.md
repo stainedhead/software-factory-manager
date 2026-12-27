@@ -133,7 +133,7 @@ Every command except `--version`, `--about` and `--help` runs the same steps thr
 | `go.yaml.in/yaml/v3` | Catalog YAML with line and column numbers |
 | `github.com/creack/pty`, `github.com/santhosh-tekuri/jsonschema/v6` | Tests only: pseudo-terminals and schema validation |
 
-Go 1.27 (the `go` directive in `go.mod`). Binaries are static for darwin and linux, amd64 and arm64 (`make build-all`, GoReleaser).
+Go 1.27 (the `go` directive in `go.mod`). Binaries are static for darwin and linux, amd64 and arm64 (`make build-all`, GoReleaser). Releases also carry one macOS disk image per processor, built and checked by [scripts/dmg](../scripts/dmg/) from a GoReleaser build hook, so the release workflow runs on macOS.
 
 ## Acceptance evidence
 

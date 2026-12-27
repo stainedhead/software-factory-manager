@@ -10,6 +10,12 @@ builds:
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{ .Version }}
+    hooks:
+      # Package each darwin binary as a disk image in dist/dmg (does nothing for linux).
+      # It needs hdiutil, so releases run on macOS.
+      post:
+        - cmd: ./scripts/dmg/build.sh {{ .Os }} {{ .Arch }} "{{ .Path }}" dist/dmg
+          output: true
 
 archives:
   - formats: [tar.gz]
@@ -17,15 +23,23 @@ archives:
 
 checksum:
   name_template: checksums.txt
+  extra_files:
+    - glob: ./dist/dmg/*.dmg
 
 changelog:
   use: github
 
 release:
+  extra_files:
+    - glob: ./dist/dmg/*.dmg
   header: |
     Agentic Software Factory Manager (`facman`) {{ .Tag }}.
     {{ if not .PreviousTag }}
     This is the first published release, so the changelog below lists every commit since the project began.
     {{ end }}
 
-    Download the archive for your platform and verify it against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#download-a-release-binary) for install steps.
+    **Mac:** download the disk image for your processor, [Apple silicon](https://github.com/stainedhead/software-factory-manager/releases/download/{{ .Tag }}/facman-macos-apple-silicon.dmg) or [Intel](https://github.com/stainedhead/software-factory-manager/releases/download/{{ .Tag }}/facman-macos-intel.dmg), open it and follow `INSTALL.txt`.
+
+    **Linux and WSL 2, or scripted installs:** download the `.tar.gz` archive for your platform.
+
+    Verify downloads against `checksums.txt`; see the [README](https://github.com/stainedhead/software-factory-manager#install) for install steps.

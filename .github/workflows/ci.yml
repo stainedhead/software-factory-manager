@@ -59,3 +59,18 @@ jobs:
         run: |
           make build-all
           for p in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64; do test -x "bin/$p/facman" || { echo "missing bin/$p/facman"; exit 1; }; done
+      - name: Install GoReleaser
+        if: runner.os == 'macOS'
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          install-only: true
+      - name: Release dry run with the disk images
+        # The same GoReleaser path as release.yml, without publishing.
+        if: runner.os == 'macOS'
+        run: |
+          make dmg
+          for f in facman-macos-apple-silicon.dmg facman-macos-intel.dmg; do
+            test -f "dist/dmg/$f" || { echo "missing dist/dmg/$f"; exit 1; }
+            grep -q " $f\$" dist/checksums.txt || { echo "$f is not in checksums.txt"; exit 1; }
+          done

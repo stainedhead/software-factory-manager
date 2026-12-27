@@ -906,7 +906,7 @@ User-facing instructions for each file live in [`user-docs/`](../../user-docs/RE
 
 The deciding factor is that **the tool's job is to set up a machine that may have nothing on it**. A Go binary can be dropped by Jamf or curl and run with no runtime. Rust is equally viable, but it is slower to iterate on and fewer enterprise developers can maintain it. Textual has the nicest widgets, but it would make Python a prerequisite of the very tool that installs prerequisites.
 
-Distribution: a signed and notarized universal macOS binary on GitHub Releases, plus a Homebrew tap (`brew install <org>/tap/facman`) for developers who already have brew, plus an MDM package for lab images.
+Distribution: a signed and notarized universal macOS binary on GitHub Releases, plus a Homebrew tap (`brew install <org>/tap/facman`) for developers who already have brew, plus an MDM package for lab images. **Update 2026-12-27 (J):** until signing exists, releases carry an unsigned disk image for each Mac processor (Apple silicon and Intel) next to the archives; the user clears the quarantine flag after copying `facman` out.
 
 ---
 

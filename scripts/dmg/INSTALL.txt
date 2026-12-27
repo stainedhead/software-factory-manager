@@ -1,0 +1,16 @@
+Agentic Software Factory Manager (facman)
+
+facman is a command-line tool, so it is installed from Terminal, not by
+dragging it to Applications. With this disk image open, paste:
+
+  sudo mkdir -p /usr/local/bin
+  sudo cp /Volumes/facman/facman /usr/local/bin/facman
+  sudo xattr -d com.apple.quarantine /usr/local/bin/facman
+  facman --version
+
+facman is not yet signed or notarized by Apple. The xattr line removes the
+download flag that makes macOS block it. "No such xattr" means the flag was
+not set, and is fine.
+
+Check the download against checksums.txt first. Full instructions:
+https://github.com/stainedhead/software-factory-manager#install

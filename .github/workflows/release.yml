@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # macOS, because the disk images need hdiutil (scripts/dmg).
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
         with:
