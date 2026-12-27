@@ -62,7 +62,7 @@ Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) u
 | Apple silicon (M1 or later) | [facman-macos-apple-silicon.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-apple-silicon.dmg) |
 | Intel | [facman-macos-intel.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-intel.dmg) |
 
-Disk images ship with every release after v1.2.1; v1.2.1 itself has only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
+Disk images ship with every release after v1.3.0; v1.3.0 and earlier have only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
 
 `facman` is a command-line tool, so there is no app to drag to Applications. Open the disk image, then install from Terminal:
 
