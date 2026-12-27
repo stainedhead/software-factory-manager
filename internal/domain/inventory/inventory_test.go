@@ -111,7 +111,10 @@ func TestInstallRef(t *testing.T) {
 	}{
 		{"cask", []plan.Command{{Argv: []string{"/opt/homebrew/bin/brew", "install", "--cask", "claude-code"}}}, "brew-cask", "brew-cask:claude-code"},
 		{"formula after tap", []plan.Command{{Argv: []string{"brew", "tap", "a/b"}}, {Argv: []string{"brew", "install", "gh"}}}, "brew-formula", "brew-formula:gh"},
-		{"none", []plan.Command{{Argv: []string{"/bin/bash", "x.sh"}}, {Argv: []string{"npm", "install", "-g", "x"}}}, "", ""},
+		{"none", []plan.Command{{Argv: []string{"/bin/bash", "x.sh"}}, {Argv: []string{"npm", "ls", "-g", "x"}}}, "", ""},
+		{"npm", []plan.Command{{Argv: []string{"npm", "install", "-g", "--legacy-peer-deps", "paperclipai"}}}, "npm", "npm:paperclipai"},
+		{"npm scoped and pinned", []plan.Command{{Argv: []string{"npm", "install", "-g", "@a/b@1.2.3"}}}, "npm", "npm:@a/b"},
+		{"npm scoped", []plan.Command{{Argv: []string{"npm", "install", "-g", "@a/b"}}}, "npm", "npm:@a/b"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

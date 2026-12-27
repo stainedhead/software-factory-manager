@@ -224,10 +224,7 @@ func TestApplyAuditAndIdempotence(t *testing.T) {
 	if i, j := strings.Index(f.stderr.String(), "brew install jq"), strings.Index(f.stderr.String(), "Proceed?"); i > j {
 		t.Error("the prompt came before the command list")
 	}
-	var ran [][]string
-	for _, m := range f.mutating() {
-		ran = append(ran, append([]string{"brew"}, m[1:]...))
-	}
+	ran := f.mutating()
 	if !slices.EqualFunc(ran, planned, slices.Equal[[]string]) {
 		t.Errorf("ran:\n%q\nplanned:\n%q", ran, planned)
 	}
@@ -244,7 +241,7 @@ func TestApplyAuditAndIdempotence(t *testing.T) {
 		}
 	}
 	recs := f.records()
-	for _, id := range []string{"jq", "gh", "claude-code", "orca", "node"} {
+	for _, id := range []string{"jq", "gh", "claude-code", "orca", "node", "paperclip"} {
 		if recs[id].State != inventory.StateManaged {
 			t.Errorf("%s record = %+v, want managed", id, recs[id])
 		}
@@ -255,6 +252,13 @@ func TestApplyAuditAndIdempotence(t *testing.T) {
 	}
 	if !strings.Contains(f.stdout.String(), "Claude Code (CLI): installed, sign-in required") {
 		t.Errorf("summary:\n%s", f.stdout.String())
+	}
+
+	if ref := recs["paperclip"].BackendRef; ref != "npm:paperclipai" {
+		t.Errorf("paperclip ref = %q", ref)
+	}
+	if !strings.Contains(f.stdout.String(), "run paperclipai onboard") {
+		t.Errorf("summary misses the Paperclip setup step:\n%s", f.stdout.String())
 	}
 
 	// second run: nothing to do, no prompt, exit 0 (FR-076).
@@ -668,7 +672,7 @@ func TestTUIInstall(t *testing.T) {
 		t.Fatal("something ran before consent")
 	}
 	press("\r")
-	waitFor("Next steps (installed, sign-in required)")
+	waitFor("Next steps:")
 	press("q")
 	select {
 	case c := <-code:

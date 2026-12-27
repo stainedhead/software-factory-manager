@@ -100,6 +100,11 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 			if s.Backend != catalog.BackendNPM {
 				t.Errorf("paperclip %s step %+v is not npm", k, s)
 			}
+			// Without it npm leaves empty dependency folders and the
+			// server cannot start.
+			if !s.LegacyPeerDeps {
+				t.Errorf("paperclip %s step has no legacy_peer_deps", k)
+			}
 		}
 	}
 	signIn := []string{}
@@ -133,6 +138,35 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 	}
 	if bid := entry(t, c, "t3-code").Detect.BundleIDs; len(bid) != 1 {
 		t.Errorf("t3-code must be matched by bundle id: %v", bid)
+	}
+}
+
+// Every package this catalog installs through npm requires node, which
+// brings npm, and node may go next to an older copy.
+func TestEmbeddedNPMPackagesRequireNode(t *testing.T) {
+	c, err := Embedded("dev").Load(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := catalog.BackendSet{catalog.BackendBrewFormula: true, catalog.BackendBrewCask: true, catalog.BackendNPM: true}
+	npm := 0
+	for _, p := range []platform.Platform{{OS: "darwin", Arch: "arm64", Display: true}, {OS: "linux", Arch: "amd64"}, {OS: "linux", Arch: "amd64", WSL: true}} {
+		for _, e := range c.Entries {
+			a := catalog.SelectInstall(e, p, all)
+			if a.Step == nil || a.Step.Backend != catalog.BackendNPM {
+				continue
+			}
+			npm++
+			if !slices.ContainsFunc(e.Requires, func(r catalog.Requirement) bool { return r.Package == catalog.NodePackageID }) {
+				t.Errorf("%s is installed through npm but does not require node", e.ID)
+			}
+		}
+		if a := catalog.SelectInstall(entry(t, c, "node"), p, all); a.Step == nil || !a.Step.KegOnly {
+			t.Errorf("node step on %s = %+v, want keg_only", p.Key(), a.Step)
+		}
+	}
+	if npm == 0 {
+		t.Error("no npm package found")
 	}
 }
 
@@ -188,7 +222,7 @@ func TestEmbeddedAvailability(t *testing.T) {
 		{"hermes-agent", platform.Platform{OS: "darwin", Arch: "amd64", Display: true}, true, true, ""},
 		{"hermes-agent", headless, true, true, ""},
 		{"hermes-agent", wsl, true, true, ""},
-		{"paperclip", darwin, true, false, "needs the npm backend (Increment 2)"},
+		{"paperclip", darwin, true, false, "needs the npm backend"}, // increment1 has no npm
 		{"iterm2", linux, false, false, ""},
 		{"claude-desktop", linux, true, false, "not installable through Homebrew"},
 		{"claude-desktop", wsl, true, false, "Windows host"},

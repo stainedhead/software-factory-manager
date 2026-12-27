@@ -61,7 +61,7 @@ The state DB (SQLite) holds `packages` (managed and adopted records) and `operat
 ### Known limits in Increment 1
 
 - No upgrade, uninstall, adopt, forget, restore or move-aside. Conflicts are refused, not resolved.
-- No npm backend, so Paperclip is `unavailable-here`.
+- Paperclip is installed, with Node.js and npm first when they are missing, but not started: the Summary prints the setup command. Running it as a managed service comes later.
 - No configuration lists (`-cl`), so unattended runs are not possible yet. `apply` always needs a terminal.
 - No templates, `validate`, setup flags (`-hs`, `-ps`, `-os`, `-ts`), managed services or `export`.
 - The bundle IDs for the GitHub Copilot app, T3 Code and Orca, and the `brew info` and `brew trust` output shapes, still need confirming on a real lab Mac (spec I1-16).
@@ -70,7 +70,7 @@ The state DB (SQLite) holds `packages` (managed and adopted records) and `operat
 
 | Area | Increment | Design section |
 |---|---|---|
-| Upgrade, uninstall, adopt, forget, move-aside and `restore`; npm backend; Paperclip as a managed service; `-nop` | 2 | [§3](design/software-factory-installer-design.md#3-core-concept-ownership-states), [§6a](design/software-factory-installer-design.md#6a-managed-services-paperclip) |
+| Upgrade, uninstall, adopt, forget, move-aside and `restore`; Paperclip as a managed service; `-nop` | 2 | [§3](design/software-factory-installer-design.md#3-core-concept-ownership-states), [§6a](design/software-factory-installer-design.md#6a-managed-services-paperclip) |
 | Configuration lists and unattended runs (`-cl`, `--check`, `--set`), `config` | 3 | [§7a](design/software-factory-installer-design.md#7a-saved-configurations-and-unattended-runs---configuration-list) |
 | Templates, schemas and `facman validate` | 4 | [§7b](design/software-factory-installer-design.md#7b-file-formats-template-validate-and-keep-them-correct-j-2026-11-14) |
 | Per-tool setup flags (`-hs`, `-ps`, `-os`, `-ts`), `setup`, `export` | 5 | [§6b](design/software-factory-installer-design.md#6b-seeding-tool-configuration-from-files-agents-skills-settings) |

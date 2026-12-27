@@ -10,8 +10,11 @@
 #     unavailable here.
 #   - provides: [id] lists packages this one brings along; they are left out
 #     when it is selected or installed, unless named with --with.
-#   - backends: brew-formula, brew-cask, npm (no adapter until Increment 2),
-#     report and host-report (never install; show the hint).
+#   - backends: brew-formula, brew-cask, npm (a global npm install; the entry
+#     must require node, which brings npm), report and host-report
+#     (never install; show the hint).
+#   - keg_only: true marks a formula that links nothing, so it may go next to
+#     an older copy; legacy_peer_deps: true adds that option to npm install.
 #   - tap items use the full tap path as id, the tap, and trust: item.
 #   - provenance globs use {brew_prefix}, {npm_prefix} and ~.
 #   - link: force is not supported (D-3).
@@ -36,7 +39,7 @@ packages:
       darwin:
         - backend: brew-cask
           id: claude-code          # stable channel
-        - backend: npm             # fallback when brew is unavailable (Increment 2)
+        - backend: npm             # alternative; the brew step above always wins
           id: "@anthropic-ai/claude-code"
       linux:
         - backend: brew-cask       # same cask on Linux x86_64 and ARM64
@@ -284,15 +287,18 @@ packages:
         npm: "{npm_prefix}/lib/node_modules/paperclipai/**"
     install:
       darwin:
-        - backend: npm             # no Homebrew path; npm backend arrives in Increment 2
-          id: paperclipai           # no hint: "needs the npm backend (Increment 2)" already says it (review FR-016)
+        - backend: npm             # no Homebrew path
+          id: paperclipai
+          legacy_peer_deps: true   # without it npm 11 leaves empty dependency folders and the server cannot start (checked 2026-12-27)
       linux:
         - backend: npm
           id: paperclipai
-    requires:
+          legacy_peer_deps: true
+    requires:                      # node brings npm
       - { package: node, min_version: "24.11" }
     service:                       # kept opaque until Increment 2 (design §6a)
       manager: auto
+      setup_cmd: "paperclipai onboard"   # shown by the Summary after an install
       install_cmd: "paperclipai service install"
       health: { http: "http://127.0.0.1:3100", timeout: 30s }
       backup_before_upgrade:
@@ -419,10 +425,12 @@ packages:
     install:
       darwin:
         - backend: brew-formula
-          id: node@24              # keg-only; never linked with --force (D-3)
+          id: node@24              # never linked with --force (D-3)
+          keg_only: true           # may go next to an older Node when an npm package needs it
       linux:
         - backend: brew-formula
           id: node@24
+          keg_only: true
     satisfies_if: { min_version: "24.11" }   # any provenance at or above counts
     requires: [pnpm, eslint, prettier]       # JavaScript's package manager, linter and formatter
 

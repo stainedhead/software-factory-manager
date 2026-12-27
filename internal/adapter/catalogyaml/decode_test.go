@@ -128,6 +128,17 @@ func TestDecodeCatalog(t *testing.T) {
 	}
 }
 
+func TestDecodeStepFlags(t *testing.T) {
+	_, entries, err := decodeCatalog("catalog.yaml", []byte("apiVersion: facman/v1\npackages:\n  a:\n    kind: cli\n    install:\n      darwin: [{ backend: brew-formula, id: a, keg_only: true }]\n      linux: [{ backend: npm, id: a, legacy_peer_deps: true }]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := entries[0].Install
+	if !in[platform.Darwin][0].KegOnly || !in[platform.Linux][0].LegacyPeerDeps {
+		t.Errorf("install = %+v", in)
+	}
+}
+
 func TestDecodeCatalogErrors(t *testing.T) {
 	tests := []struct {
 		name string

@@ -34,7 +34,7 @@ var DeferredFlags = map[string]string{
 	"--paperclip-setup":    "setup flags (-ps) arrive in Increment 5",
 	"--orca-setup":         "setup flags (-os) arrive in Increment 5",
 	"--t3-setup":           "setup flags (-ts) arrive in Increment 5",
-	"--no-paperclip":       "-nop arrives in Increment 2 with the npm backend (Paperclip is not offered yet)",
+	"--no-paperclip":       "-nop arrives in Increment 2; to skip Paperclip now, untick it on the Plan screen",
 	"--set":                "--set arrives in Increment 3",
 	"--check":              "--check arrives in Increment 3 with configuration lists",
 	"--review":             "--review arrives in Increment 5 with setup flags",

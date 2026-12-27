@@ -106,9 +106,8 @@ PACKAGE                 STATE             PROVENANCE  VERSION  PATH
 claude-code             absent            -           -        -
 gh                      foreign           brew        2.62.0   /opt/homebrew/bin/gh
 node                    foreign           nvm         22.11.0  /Users/you/.nvm/versions/node/v22.11.0/bin/node
-paperclip               unavailable-here  -           -        -
+paperclip               absent            -           -        -
 …
-  paperclip: needs the npm backend (Increment 2)
 ```
 
 | State | Meaning |
@@ -130,20 +129,21 @@ Use `facman scan --json` for a machine-readable report (schema v1). The [usage e
 
 ```console
 $ facman plan --profile agentic-factory
-Plan (profiles: agentic-factory), 32 command(s) in order:
+Plan (profiles: agentic-factory), 33 command(s) in order:
    1. claude-code        brew install --cask claude-code
    …
   10. orca               brew tap stablyai/orca
   11. orca               brew trust --cask stablyai/orca/orca   [after 10]
   12. orca               brew install --cask stablyai/orca/orca   [may ask for sudo; after 11]
   13. pnpm               brew install pnpm
+  14. eslint             brew install eslint
+  15. prettier           brew install prettier
+  16. node               brew install node@24   [after 13, 14, 15]
+  17. paperclip          npm install -g --legacy-peer-deps paperclipai   [after 16]
   …
-
-Not installed:
-  paperclip: unavailable-here; needs the npm backend (Increment 2)
 ```
 
-Every line is the exact command `facman` would run, in order, with dependencies first. Optional packages, such as `opencode`, `omp`, `gcloud-cli`, `azure-cli` or a container runtime, are left out until you ask for them with `--with` (for example `--with gcloud-cli`, or `--with colima` to pick a member of the `container-runtime` choice group). Anything already present in any form is not planned again.
+Every line is the exact command `facman` would run, in order, with dependencies first. Optional packages, such as `opencode`, `omp`, `gcloud-cli`, `azure-cli` or a container runtime, are left out until you ask for them with `--with` (for example `--with gcloud-cli`, or `--with colima` to pick a member of the `container-runtime` choice group). Anything already present in any form is not planned again, with one exception: if Paperclip is selected and your Node.js is too old for it, `node@24` is installed next to yours, and the plan warns you ([details](configuration.md)).
 
 ## 5. Install: the TUI or `apply`
 
@@ -171,7 +171,7 @@ The TUI walks through five screens:
 
 *Plan: required packages start ticked, optional ones do not.*
 
-![The Review screen: the native-toolchain warning, the Homebrew path and the 32 numbered brew commands in run order, with the dependency, tap, trust and sudo notes, then the consent line](../docs/images/facman-review.png)
+![The Review screen: the native-toolchain warning, the Homebrew path and the 33 numbered install commands in run order, with the dependency, tap, trust and sudo notes, then the consent line](../docs/images/facman-review.png)
 
 *Review: the exact commands, in order. `Enter` here is your consent.*
 

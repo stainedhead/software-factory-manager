@@ -20,8 +20,7 @@ const (
 // BackendID names an install backend.
 type BackendID string
 
-// Backends. npm parses but has no adapter in Increment 1; report and
-// host-report are pseudo-backends that never mutate.
+// Backends. report and host-report are pseudo-backends that never mutate.
 const (
 	BackendBrewFormula BackendID = "brew-formula"
 	BackendBrewCask    BackendID = "brew-cask"
@@ -76,6 +75,10 @@ const (
 	ProvUnknown   Provenance = "unknown"
 )
 
+// NodePackageID is the catalog entry that provides Node.js and npm. Every
+// package installed through the npm backend requires it.
+const NodePackageID = "node"
+
 // CategoryLLMHost is the category of programs that serve language models on
 // this machine (Ollama, oMLX). The Plan screen shows them as one group.
 const CategoryLLMHost = "llm-host"
@@ -125,6 +128,12 @@ type InstallStep struct {
 	Hint string
 	// PostInstall is parsed but unused in Increment 1.
 	PostInstall []string
+	// KegOnly marks a brew formula that links nothing (node@24), so it may
+	// be installed next to an older copy that facman leaves alone.
+	KegOnly bool
+	// LegacyPeerDeps adds --legacy-peer-deps to an npm install, for a
+	// package whose global install is incomplete without it.
+	LegacyPeerDeps bool
 }
 
 // Requirement is a dependency on another catalog package.

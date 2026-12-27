@@ -9,6 +9,7 @@ Implementations of the use case ports: subprocesses, filesystem, SQLite, YAML, H
 | [platform/](platform/) | OS, arch, WSL, display, glibc, distro, UID probe | `bootstrap.PlatformProbe` |
 | [statedir/](statedir/) | State directory paths, log names and pruning, exclusive lock | `scan.StateDir`, `execute.StateDir` |
 | [brew/](brew/) | Locate brew and `shellenv`, `brew info --json=v2` parsing, brew detector, `brew-formula`/`brew-cask` backends, tap and trust state | `bootstrap.HomebrewLocator`, `scan.Detector`, `planning`/`conflicts.Backend`, `doctor.TapChecker` |
+| [npm/](npm/) | `npm` backend: global npm installs (Paperclip) | `planning`/`conflicts.Backend` |
 | [detect/](detect/) | PATH, app-bundle and npm detectors | `scan.Detector` |
 | [fsprobe/](fsprobe/) | Conflict evidence and owner of a path | `conflicts.PathProbe` |
 | [sqlite/](sqlite/) | Inventory database and migrations | `scan`/`execute`/`status.Inventory` |

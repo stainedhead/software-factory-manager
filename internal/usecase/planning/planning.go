@@ -33,15 +33,20 @@ type Input struct {
 	Statuses map[string]ownership.PackageStatus
 	// Bootstrap is the bootstrap report (Homebrew found, warnings).
 	Bootstrap platform.BootstrapReport
+	// NPMProblem says why the npm that is there now cannot install global
+	// packages (not found, folder not writable); "" means it can.
+	NPMProblem string
 }
 
 // Build returns the plan: for every selected package in dependency order
 // (requires first, ties by catalog order), install actions when it is
 // absent, nothing when it is present in any way, and an exclusion when it
 // is unavailable here, in conflict, incompletely detected or depends on an
-// excluded package. A satisfied choice group drops its pick. When Homebrew
-// is missing and anything is planned, the installer is action 1 and every
-// action depends on it. Every plan passes plan.Validate; a violation is an
+// excluded package. The one exception to "present means nothing" is a
+// keg-only package whose present copy a selected package cannot use
+// (sideBySide). A satisfied choice group drops its pick. When Homebrew is
+// missing and a brew install is planned, the installer is action 1 and every
+// brew action depends on it. Every plan passes plan.Validate; a violation is an
 // internal error.
 func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 	p := plan.Plan{Profiles: in.Desired.Profiles, CatalogRevision: in.Catalog.Revision}
@@ -63,10 +68,12 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 	}
 	type pending struct {
 		pkg     string
+		brew    bool
 		actions []plan.Action
 		deps    []string
 	}
 	var groups []pending
+	needBrew := false
 	reasons := map[string]plan.ExclusionReason{}
 	for _, ex := range p.Excluded {
 		reasons[ex.PackageID] = ex.Reason
@@ -75,11 +82,16 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		reasons[id] = r
 		p.Excluded = append(p.Excluded, plan.Exclusion{PackageID: id, Reason: r, Detail: detail})
 	}
+	beside := s.sideBySide(in, order, implemented)
+	planned := map[string]bool{}
 	for _, id := range order {
 		e, _ := in.Catalog.Entry(id)
 		st, ok := in.Statuses[id]
 		if !ok || !st.Offered {
 			continue
+		}
+		if st.Present() && st.State != ownership.StateUnavailableHere && beside[id] == "" {
+			continue // present in some way: never touched
 		}
 		if dep, r := excludedDep(in.Catalog, e, reasons); dep != "" {
 			exclude(id, plan.ExcludedDependency, fmt.Sprintf("depends on %s (%s)", dep, r))
@@ -92,8 +104,9 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		case st.State == ownership.StateConflict:
 			exclude(id, plan.ExcludedConflict, conflictDetail(st.Conflict))
 			continue
+		case beside[id] != "":
 		case st.State != ownership.StateAbsent:
-			continue // present in some way: never touched
+			continue // drifted: recorded, so never installed again here
 		case st.Incomplete:
 			exclude(id, plan.ExcludedDetectionIncomplete, incompleteDetail(st))
 			continue
@@ -101,6 +114,10 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		avail := catalog.SelectInstall(e, in.Bootstrap.Platform, implemented)
 		if avail.Step == nil {
 			exclude(id, plan.ExcludedUnavailableHere, joinNonEmpty(avail.Reason, avail.Hint))
+			continue
+		}
+		if dep, reason := shortfall(in, e, *avail.Step); dep != "" && !planned[dep] {
+			exclude(id, plan.ExcludedDependency, reason+"; "+shortfallFix(in, dep))
 			continue
 		}
 		actions, err := s.Backends[avail.Step.Backend].InstallActions(ctx, e, *avail.Step)
@@ -111,12 +128,14 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		for _, r := range e.Requires {
 			deps = append(deps, r.Package)
 		}
-		groups = append(groups, pending{pkg: id, actions: actions, deps: deps})
+		planned[id] = true
+		needBrew = needBrew || avail.Step.Backend.IsBrew()
+		groups = append(groups, pending{pkg: id, brew: avail.Step.Backend.IsBrew(), actions: actions, deps: deps})
 	}
 
 	next := 1
 	bootstrapID := 0
-	if !in.Bootstrap.Homebrew.Found && len(groups) > 0 {
+	if !in.Bootstrap.Homebrew.Found && needBrew {
 		cmd := s.InstallerCommand
 		cmd.NeedsSudo, cmd.Interactive, cmd.Unverified, cmd.Mutating = true, true, true, true
 		p.Actions = append(p.Actions, plan.Action{ID: next, Kind: plan.ActionBootstrapHomebrew, PackageID: plan.HomebrewPackageID, Commands: []plan.Command{cmd}})
@@ -129,7 +148,7 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 		for i, a := range g.actions {
 			a.ID = next
 			next++
-			if bootstrapID != 0 {
+			if bootstrapID != 0 && g.brew {
 				a.DependsOn = append(a.DependsOn, bootstrapID)
 			}
 			if i == 0 {
@@ -148,12 +167,13 @@ func (s *Service) Build(ctx context.Context, in Input) (plan.Plan, error) {
 	}
 
 	p.Warnings = append(p.Warnings, advisoryWarnings(in, p)...)
+	p.Warnings = append(p.Warnings, sideBySideWarnings(in, p, beside)...)
 
 	absent := func(id string) bool {
 		if id == plan.HomebrewPackageID {
 			return !in.Bootstrap.Homebrew.Found
 		}
-		return in.Statuses[id].State == ownership.StateAbsent
+		return in.Statuses[id].State == ownership.StateAbsent || beside[id] != ""
 	}
 	if err := p.Validate(absent); err != nil {
 		// The plan is not returned with its commands, so nothing can show

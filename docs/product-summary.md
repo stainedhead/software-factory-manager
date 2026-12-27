@@ -14,6 +14,6 @@ It is for developers on mostly single-user lab Macs, for headless Linux build ma
 - Records every action, with who consented, in a local audit log.
 - Reports status and diagnoses conflicts and tap trust (`facman doctor`), with `--json` output on every command.
 
-Next come management (upgrade, uninstall, adopt, the npm backend and Paperclip as a service) in Increment 2, and prompt-free configuration lists for CI in Increment 3. Formats and validation follow in Increment 4, and per-tool setup from Increment 5. See [product-details.md](product-details.md) for what ships and what is still to come.
+Next come management (upgrade, uninstall, adopt and Paperclip as a service) in Increment 2, and prompt-free configuration lists for CI in Increment 3. Formats and validation follow in Increment 4, and per-tool setup from Increment 5. See [product-details.md](product-details.md) for what ships and what is still to come.
 
 See [../INTENT.md](../INTENT.md) for scope, key decisions and non-goals, [design/](design/) for the full design, and [../user-docs/getting-started.md](../user-docs/getting-started.md) to try it.

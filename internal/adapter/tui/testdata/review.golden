@@ -19,7 +19,7 @@ These 7 command(s) run in this order, and nothing else. Nothing has run yet.
 Not installed:
   awscli: detection-incomplete; detection incomplete: brew timed out after 10s
   claude-code: conflict; /opt/homebrew/bin/claude is held by orphan (); remove the dangling link yo…
-  paperclip: unavailable-here; needs the npm backend (Increment 2)
+  paperclip: unavailable-here; needs the npm backend
 
 Pressing enter is your consent. It is recorded as j with the time.
 ────────────────────────────────────────────────────────────────────────────────────────────────────

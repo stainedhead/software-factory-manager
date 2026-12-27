@@ -4,6 +4,8 @@
 
 *v0.8 changes (J, 2026-12-27): the Hermes desktop app joins the catalog as a separate option, default off, for Apple silicon Macs. The Hermes CLI stays on by default on every platform, and is left out where the app is selected or installed, through a new `provides` entry field (§2 row 1, §2a, §5).*
 
+*v0.8 addition (J, 2026-12-27): the npm backend ships ahead of the rest of Increment 2, so Paperclip installs. Node.js, which brings npm, is planned before it, also next to a Node that is too old (§4a). Running Paperclip as a managed service (§6a) and `-nop` (§7a) are still to come.*
+
 *v0.7 changes (J, 2026-12-27): OpenCode and OMP (oh-my-pi) join the catalog as optional agents, both default off (§2 rows 26 and 27). OMP is the first formula from a third-party tap. Install docs no longer name a release number, and `make doccheck` keeps it that way (§8).*
 
 *v0.6 changes (J, 2026-12-27): Ollama and oMLX join the catalog as local LLM hosts, both default off, in their own Plan group directly below the container runtime (§2c, §7). A new `arch` entry field limits an entry to a CPU (§5).*
@@ -171,7 +173,7 @@ Decisions and gotchas:
 - **Python is off as a language, on for Hermes.** `hermes-agent` requires `python`, so the default profile installs Python 3.14 with `uv` and `ruff` as "needed by hermes-agent". The `hermes-agent` formula already depends on `python@3.14`, so this is the same interpreter.
 - **Goose is not a catalog entry.** J installs it with mise. Add `mise` (`--with mise`) and pin Goose and other per-factory tool versions in the factory's `mise.toml`.
 - **Build tools and linters cannot be unticked one by one.** They are hard `requires` of their language. Untick the language instead. A softer "companion" relation (on by default, untickable) is a possible later change (Q15).
-- **npm-only tools wait for Increment 2.** Every entry above has a Homebrew path today, so nothing in this section depends on the npm backend.
+- **No npm-only tools.** Every entry above has a Homebrew path, so nothing in this section depends on the npm backend.
 
 ---
 
@@ -315,7 +317,19 @@ On every launch, before the Scan screen, `facman` runs a **bootstrap check**. It
 - **TUI:** the sudo prompt is passed through to the terminal (`tea.ExecProcess`), so the password goes straight to `sudo`.
 - **`-cl`:** `facman` first checks `sudo -n true`. If that fails (no cached credential and no NOPASSWD rule), it **stops immediately with exit code 4** and tells the operator how to fix the image: pre-install Homebrew, or grant the build user NOPASSWD for the bootstrap. It never hangs on a prompt. Bootstrap is the one place where `-cl` may use sudo, and only when `bootstrap.allow_sudo: true` (default `true` for bootstrap, separate from `policy.allow_sudo` for package installs).
 
-**npm comes from the catalog's `node` entry** (`node@24` through brew, §2 row 15). There is no separate npm install. `node@24` is keg-only, so `facman` adds `$(brew --prefix node@24)/bin` to the PATH (never `brew link --force`; settled in v0.4). If a developer's nvm, fnm or Volta Node is ≥ 24.11, it satisfies the check as `foreign`, and npm packages are installed into it (Q5 still decides whether that is the long-term rule). Corepack/pnpm for Paperclip is enabled as part of Paperclip's own install.
+**npm comes from the catalog's `node` entry** (`node@24` through brew, §2 row 15). There is no separate npm install. `node@24` is keg-only, so `facman` adds `$(brew --prefix node@24)/bin` to the PATH (never `brew link --force`; settled in v0.4). If a developer's nvm, fnm or Volta Node is ≥ 24.11, it satisfies the check as `foreign`, and npm packages are installed into it (Q5 still decides whether that is the long-term rule). The published Paperclip package needs no pnpm.
+
+**The npm backend (built 2026-12-27).** Every package installed through npm lists `node` in its `requires`, so the plan installs Node first and npm comes with it. The command is always `npm install -g [--legacy-peer-deps] <package>`, never with sudo, and the plan check rejects any other npm command.
+
+| What is on the machine | What the plan does |
+|---|---|
+| No Node | `brew install node@24`, then the npm install |
+| Node ≥ 24.11 with a working npm | The npm install only, into that Node |
+| An older Node, a Node without npm, or an npm whose global folder the user cannot write to (a `.pkg` or OS Node) | `node@24` next to it, with a warning, then the npm install through the new npm. The existing Node is not changed. |
+
+The third row is the one case where a present package gets an install action. It is limited to a formula marked `keg_only`, which links nothing, that is not installed yet, and it happens only when a selected package needs it.
+
+Paperclip's step sets `legacy_peer_deps`. Checked on 2026-12-27 with Node 24.24.0, npm 11.21.3 and `paperclipai` 2026.1221.0 on Linux: a plain `npm install -g` exits 0 but leaves 16 dependency folders empty, and the server stops with `Cannot find module 'split2'`. With `--legacy-peer-deps` the install is complete and the server starts.
 
 **Shell environment.** A freshly installed Homebrew is not on PATH, so later steps (and later shells) can't find `brew`, `node` or anything installed with them.
 - **Within the run:** `facman` evaluates `brew shellenv` and applies it to its own environment and to every child process. This always happens.
@@ -406,14 +420,14 @@ packages:
       darwin:
         - backend: npm
           id: paperclipai
-          version: "x.y.z"             # pin; avoid @latest in labs
-          post_install: ["paperclipai onboard --yes"]   # never as root
+          legacy_peer_deps: true       # without it the global install is incomplete (§4a)
       linux:                           # wsl inherits
         - backend: npm
           id: paperclipai
-          version: "x.y.z"
+          legacy_peer_deps: true
     requires: [{ package: node, min_version: "24.11" }]
     service:                           # see §6a
+      setup_cmd: "paperclipai onboard" # shown in the Summary; never as root
       manager: auto                    # launchd (macOS) | systemd --user (Linux/WSL)
       install_cmd: "paperclipai service install"
       health: { http: "http://127.0.0.1:3100", timeout: 30s }
@@ -984,7 +998,7 @@ Distribution: a signed and notarized universal macOS binary on GitHub Releases, 
 |---|---|
 | **0. Spike** | Detectors only (`facman scan --json`) run against 3–5 real lab Macs to validate provenance rules and find surprises (duplicates, nvm Node, Apple git). |
 | **1. MVP** | Startup bootstrap (§4a: CLT, Homebrew, shellenv, Node/npm), brew-formula and brew-cask backends, YAML catalog and profiles, SQLite inventory, TUI Scan → Plan → Review → Run → Summary, install only. |
-| **2. Manage** | Upgrade, uninstall, adopt, forget, drift; npm backend and the **service manager** (unlocks paperclip, §6a); headless parity; the `--no-paperclip` / `-nop` switch (§7a), since Paperclip is first installable here. |
+| **2. Manage** | Upgrade, uninstall, adopt, forget, drift; the **service manager** (runs paperclip, §6a); headless parity; the `--no-paperclip` / `-nop` switch (§7a). The npm backend, which makes Paperclip installable, shipped early (2026-12-27, §4a). |
 | **2b. Config lists + Linux CI** | Save configuration from the TUI, `facman config init/export/validate`, `apply -cl` with no prompts, `--check`/`--dry-run`, exit codes. **The Linux headless bootstrap lands here** (distro prerequisites, Linuxbrew, the root check), because `-cl` will mostly run on Linux CI. Pulled forward for J's build-machine use case. |
 | **3. Fleet** | Signed manifest repo pull, JSON export, MDM packaging. |
 | **4. Linux desktop + WSL** | Interactive Linux and WSL TUI polish, WSL host detection (report-only). The Linux headless bootstrap already arrived in 2b. Mostly free, because the brew and npm backends are shared. |

@@ -31,6 +31,13 @@ func TestValidateValues(t *testing.T) {
 		{"brew id control", func(c *Catalog) { brewStep(c, InstallStep{Backend: BackendBrewFormula, ID: "x\x1b[2K"}) }, `brew id "x\x1b[2K" is not allowed`},
 		{"brew id space", func(c *Catalog) { brewStep(c, InstallStep{Backend: BackendBrewFormula, ID: "git jq"}) }, `brew id "git jq" is not allowed`},
 		{"brew id empty segment", func(c *Catalog) { brewStep(c, InstallStep{Backend: BackendBrewFormula, ID: "a//b"}) }, `brew id "a//b" is not allowed`},
+		{"npm version url", func(c *Catalog) {
+			brewStep(c, InstallStep{Backend: BackendNPM, ID: "a", Version: "https://example.com/x.tgz"})
+		}, `npm version "https://example.com/x.tgz" is not allowed`},
+		{"keg_only cask", func(c *Catalog) { brewStep(c, InstallStep{Backend: BackendBrewCask, ID: "a", KegOnly: true}) }, `keg_only is only for brew-formula steps`},
+		{"legacy_peer_deps formula", func(c *Catalog) {
+			brewStep(c, InstallStep{Backend: BackendBrewFormula, ID: "a", LegacyPeerDeps: true})
+		}, `legacy_peer_deps is only for npm steps`},
 		{"tap option", func(c *Catalog) {
 			brewStep(c, InstallStep{Backend: BackendBrewCask, ID: "a/b/c", Tap: "--force-auto-update", Trust: TrustItem})
 		}, `install.darwin[0]: tap "--force-auto-update" is not allowed`},

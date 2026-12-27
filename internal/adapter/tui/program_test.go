@@ -170,7 +170,7 @@ func TestProgramHandsTheTerminalOver(t *testing.T) {
 	p.keys("\r")
 	p.waitFor("Pressing enter is your consent")
 	p.keys("\r")
-	p.waitFor("Next steps (installed, sign-in required)")
+	p.waitFor("Next steps:")
 	p.keys("q")
 	if err := p.exit(); failure.ExitCode(err) != 1 {
 		t.Errorf("exit = %d (%v): the conflict and the incomplete detection are left out", failure.ExitCode(err), err)

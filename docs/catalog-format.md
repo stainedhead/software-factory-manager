@@ -30,7 +30,7 @@ packages:
     sign_in_required: true                      # the Summary prints a sign-in step
     superseded_by: <id>                         # detection-only entry: never installed, reported foreign
     advisory: true                              # report-only entry whose absence warns instead of excluding dependents
-    service: { ... }                            # opaque until Increment 2
+    service: { ... }                            # opaque until Increment 2, except setup_cmd, which the Summary shows after an install
 ```
 
 ### `detect`
@@ -50,13 +50,15 @@ packages:
 
 | Key | Meaning |
 |---|---|
-| `backend` | `brew-formula`, `brew-cask`, `npm` (accepted, planned from Increment 2), `report` or `host-report` (never install; show `hint`) |
+| `backend` | `brew-formula`, `brew-cask`, `npm` (a global `npm install -g`; the entry must require `node`, which brings npm), `report` or `host-report` (never install; show `hint`) |
 | `id` | The formula, cask or npm package: `name` or `user/repo/name` for brew, never starting with `-` |
 | `tap` | `user/repo`. A step with a tap must name an item of that tap (`stablyai/orca/orca` for `stablyai/orca`) |
 | `trust` | `item`: grant tap trust for this one item only (`brew trust --cask <item>`). Whole-tap trust does not exist |
 | `version` | A pin, used with `version_policy: pinned` |
 | `hint` | Text shown for `report`/`host-report` steps |
 | `post_install` | Lines the Summary shows after the install |
+| `keg_only` | `true` on a `brew-formula` that links nothing. When a selected package needs a newer version than the one present, or an npm that works, the formula is installed next to the existing copy. Without it the package that needs it is excluded |
+| `legacy_peer_deps` | `true` on an `npm` step adds `--legacy-peer-deps`, for a package whose global install is incomplete without it (Paperclip) |
 | `link` | Rejected: `facman` never runs `brew link --force`; keg-only formulae go on `PATH` instead |
 
 No value may contain a control character (escape, newline, tab and the like).

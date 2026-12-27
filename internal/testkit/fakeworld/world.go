@@ -35,6 +35,26 @@ type World struct {
 	Rules []Rule `json:"rules,omitempty"`
 	// Brew is the emulated Homebrew; nil means brew answers only from rules.
 	Brew *Brew `json:"brew,omitempty"`
+	// NPM is the emulated npm; nil means npm answers only from rules.
+	NPM *NPM `json:"npm,omitempty"`
+}
+
+// NPM is the emulated npm (install -g, prefix -g, ls -g --json).
+type NPM struct {
+	// Prefix is the global prefix.
+	Prefix string `json:"prefix"`
+	// Packages are the installable packages.
+	Packages map[string]NPMPackage `json:"packages,omitempty"`
+	// Installed maps installed packages to versions.
+	Installed map[string]string `json:"installed,omitempty"`
+}
+
+// NPMPackage is an installable npm package.
+type NPMPackage struct {
+	// Version is installed by npm install -g.
+	Version string `json:"version"`
+	// Commands are linked into {prefix}/bin.
+	Commands []string `json:"commands,omitempty"`
 }
 
 // Rule answers one command. Args nil matches any arguments; ArgsPrefix
@@ -104,6 +124,9 @@ type Formula struct {
 	Files []string `json:"files,omitempty"`
 	// Symlinks are created on install: link path -> target, relative to the prefix.
 	Symlinks map[string]string `json:"symlinks,omitempty"`
+	// Programs are created (relative to the prefix) on install as copies of
+	// the running fakecmd, so they answer from the world (npm in node@24).
+	Programs []string `json:"programs,omitempty"`
 }
 
 // Cask is an installable cask.
@@ -233,12 +256,80 @@ func (w *World) Match(name string, args []string) (Rule, bool) {
 	return Rule{}, false
 }
 
-// Builtin runs the built-in emulation (brew only) and may change w.
+// Builtin runs the built-in emulation (brew and npm) and may change w.
 func (w *World) Builtin(name string, args []string) Result {
+	if name == "npm" && w.NPM != nil {
+		return w.NPM.run(args)
+	}
 	if name != "brew" || w.Brew == nil {
 		return Result{Exit: 127, Stderr: fmt.Sprintf("fakecmd: no rule for %s %s\n", name, strings.Join(args, " "))}
 	}
 	return w.Brew.run(args)
+}
+
+func (n *NPM) run(args []string) Result {
+	flags, names := splitFlags(args)
+	if len(names) == 0 || !flags["-g"] {
+		return Result{Exit: 1, Stderr: "fakecmd: only global npm commands are emulated\n"}
+	}
+	switch names[0] {
+	case "prefix":
+		return Result{Stdout: n.Prefix + "\n"}
+	case "ls":
+		deps := map[string]map[string]string{}
+		for name, v := range n.Installed {
+			deps[name] = map[string]string{"version": v}
+		}
+		out, _ := json.Marshal(map[string]any{"dependencies": deps}) // cannot fail: plain data
+		return Result{Stdout: string(out) + "\n"}
+	case "install":
+		return n.install(names[1:])
+	}
+	return Result{Exit: 1, Stderr: fmt.Sprintf("fakecmd: unsupported npm command %q\n", names[0])}
+}
+
+func (n *NPM) install(names []string) Result {
+	for _, name := range names {
+		p, ok := n.Packages[name]
+		if !ok {
+			return Result{Exit: 1, Stderr: fmt.Sprintf("npm error 404 Not Found - %s\n", name)}
+		}
+		b := Brew{Prefix: n.Prefix}
+		dir := filepath.Join("lib", "node_modules", name)
+		var files []string
+		links := map[string]string{}
+		for _, c := range p.Commands {
+			files = append(files, filepath.Join(dir, c))
+			links[filepath.Join("bin", c)] = filepath.Join(dir, c)
+		}
+		if err := b.materialize(files, links, p.Version); err != nil {
+			return Result{Exit: 1, Stderr: "npm error " + err.Error() + "\n"}
+		}
+		if n.Installed == nil {
+			n.Installed = map[string]string{}
+		}
+		n.Installed[name] = p.Version
+	}
+	return Result{Mutated: true, Stdout: fmt.Sprintf("added %d packages\n", len(names))}
+}
+
+// copySelf copies the running program to dst.
+func copySelf(dst string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("locating executable: %w", err)
+	}
+	b, err := os.ReadFile(exe)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", exe, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return fmt.Errorf("creating %s: %w", filepath.Dir(dst), err)
+	}
+	if err := os.WriteFile(dst, b, 0o755); err != nil { //nolint:gosec // test executable
+		return fmt.Errorf("creating %s: %w", dst, err)
+	}
+	return nil
 }
 
 func (b *Brew) run(args []string) Result {
@@ -422,6 +513,11 @@ func (b *Brew) installFormula(n string) error {
 		b.Installed.Formulae = map[string]string{}
 	}
 	b.Installed.Formulae[n] = f.Version
+	for _, p := range f.Programs {
+		if err := copySelf(filepath.Join(b.Prefix, p)); err != nil {
+			return err
+		}
+	}
 	return b.materialize(f.Files, f.Symlinks, f.Version)
 }
 

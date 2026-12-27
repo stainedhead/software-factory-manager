@@ -25,6 +25,9 @@ var (
 	tapPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	// npmIDPattern matches an npm package name, optionally scoped.
 	npmIDPattern = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$`)
+	// npmVersionPattern matches an exact version or a dist-tag, so a pin can
+	// never turn the npm argument into a URL, a path or a range.
+	npmVersionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+-]*$`)
 	// commandPattern matches an executable name looked up on PATH.
 	commandPattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._+-]*$`)
 )
@@ -112,6 +115,9 @@ func stepProblems(s InstallStep) []string {
 		if s.ID != "" && !npmIDPattern.MatchString(s.ID) {
 			add("npm id %q is not allowed", s.ID)
 		}
+		if s.Version != "" && !npmVersionPattern.MatchString(s.Version) {
+			add("npm version %q is not allowed (want an exact version or a tag)", s.Version)
+		}
 	default:
 		if hasControl(s.ID) {
 			add("id has a control character")
@@ -124,6 +130,12 @@ func stepProblems(s InstallStep) []string {
 		case s.Backend.IsBrew() && !strings.HasPrefix(s.ID, s.Tap+"/"):
 			add("brew id %q is not an item of tap %q (want %s/<name>)", s.ID, s.Tap, s.Tap)
 		}
+	}
+	if s.KegOnly && s.Backend != BackendBrewFormula {
+		add("keg_only is only for brew-formula steps")
+	}
+	if s.LegacyPeerDeps && s.Backend != BackendNPM {
+		add("legacy_peer_deps is only for npm steps")
 	}
 	if hasControl(s.Hint) {
 		add("hint has a control character")

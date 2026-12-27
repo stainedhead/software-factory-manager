@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -57,7 +58,8 @@ func forceLike(a string) bool {
 // untap, untrust or link); a brew trust whose target is not a full item path
 // (whole-tap trust); HOMEBREW_NO_REQUIRE_TAP_TRUST* in any command's env;
 // non-mutating commands; duplicate or unordered IDs; and dependencies on
-// later or missing actions.
+// later or missing actions. An npm command must be exactly a global install
+// of one registry package (npmProblems).
 func (p Plan) Validate(absent func(packageID string) bool) error {
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
@@ -112,6 +114,9 @@ func commandProblems(c Command) []string {
 			problems = append(problems, fmt.Sprintf("forbidden environment variable %s", n))
 		}
 	}
+	if filepath.Base(c.Argv[0]) == "npm" {
+		return append(problems, npmProblems(c.Argv[1:])...)
+	}
 	if filepath.Base(c.Argv[0]) != "brew" {
 		return problems
 	}
@@ -143,4 +148,24 @@ func commandProblems(c Command) []string {
 		}
 	}
 	return problems
+}
+
+// npmSpecPattern matches one registry package, optionally scoped and pinned:
+// never a URL, a git reference, a path or an option.
+var npmSpecPattern = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[0-9A-Za-z][0-9A-Za-z.+-]*)?$`)
+
+// npmProblems checks the arguments of an npm command. The only one a plan
+// may run is npm install -g [--legacy-peer-deps] <package>[@<version>].
+func npmProblems(args []string) []string {
+	if len(args) < 3 || args[0] != "install" || args[1] != "-g" {
+		return []string{"npm may only run install -g <package>"}
+	}
+	rest := args[2:]
+	if rest[0] == "--legacy-peer-deps" {
+		rest = rest[1:]
+	}
+	if len(rest) != 1 || !npmSpecPattern.MatchString(rest[0]) {
+		return []string{"npm install must name exactly one registry package and no other option"}
+	}
+	return nil
 }

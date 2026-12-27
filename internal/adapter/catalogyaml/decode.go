@@ -342,6 +342,10 @@ func (d *decoder) step(n *yaml.Node, path string) catalog.InstallStep {
 			s.Hint = d.str(f.value, fp)
 		case "post_install":
 			s.PostInstall = d.strList(f.value, fp)
+		case "keg_only":
+			s.KegOnly = d.boolean(f.value, fp)
+		case "legacy_peer_deps":
+			s.LegacyPeerDeps = d.boolean(f.value, fp)
 		case "link":
 			d.errf(f.keyN, fp, "not supported: facman never links with --force; it puts the keg on PATH instead (D-3)")
 		default:

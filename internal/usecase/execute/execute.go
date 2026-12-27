@@ -405,7 +405,7 @@ func (r *run) record(ctx context.Context, a plan.Action, opID int64) error {
 	case plan.ActionInstall:
 		backend, ref, ok := inventory.InstallRef(a.Commands)
 		if !ok {
-			return fmt.Errorf("no brew install command in action %d", a.ID)
+			return fmt.Errorf("no install command in action %d", a.ID)
 		}
 		return r.s.Inventory.UpsertRecord(ctx, inventory.Record{ID: a.PackageID, State: inventory.StateManaged,
 			Backend: backend, BackendRef: ref, InstalledAt: now, InstalledBy: r.out.Consent.String(),

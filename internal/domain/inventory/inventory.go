@@ -6,6 +6,7 @@ package inventory
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -213,11 +214,19 @@ type TapTrustGrant struct {
 // HomebrewRef is the backend reference of the Homebrew bootstrap record.
 const HomebrewRef = "script:homebrew-install.sh"
 
-// InstallRef reads the backend and item reference from the brew install
-// command among cmds (brew install [--cask] <id>), for example
-// brew-cask:claude-code. ok is false when there is none.
+// InstallRef reads the backend and item reference from the install command
+// among cmds (brew install [--cask] <id>, npm install -g <package>), for
+// example brew-cask:claude-code or npm:paperclipai (without a pinned
+// version). ok is false when there is none.
 func InstallRef(cmds []plan.Command) (backend catalog.BackendID, ref string, ok bool) {
 	for _, c := range cmds {
+		if len(c.Argv) >= 4 && filepath.Base(c.Argv[0]) == "npm" && c.Argv[1] == "install" {
+			pkg := c.Argv[len(c.Argv)-1]
+			if i := strings.LastIndex(pkg, "@"); i > 0 {
+				pkg = pkg[:i]
+			}
+			return catalog.BackendNPM, string(catalog.BackendNPM) + ":" + pkg, true
+		}
 		if len(c.Argv) < 3 || !strings.HasSuffix(c.Argv[0], "brew") || c.Argv[1] != "install" {
 			continue
 		}

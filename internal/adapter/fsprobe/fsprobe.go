@@ -191,6 +191,9 @@ func (p *Probe) Owner(_ context.Context, path string, entry catalog.Entry) (plan
 	for _, l := range locs {
 		for _, prefix := range []string{l.BrewPrefix, l.NPMPrefix} {
 			if pkg, ok := npmPackage(resolved, prefix); ok {
+				if npmOnly(entry, pkg) {
+					return plan.OwnerThisPackage, "npm " + pkg, nil
+				}
 				return plan.OwnerNPM, "npm " + pkg, nil
 			}
 		}
@@ -237,6 +240,22 @@ func brewOwner(resolved, prefix string, e catalog.Entry) (plan.OwnerClass, strin
 		return plan.OwnerOtherBrew, "brew " + area.kind + " " + name, true
 	}
 	return "", "", false
+}
+
+// npmOnly reports whether pkg is what entry installs and npm is its only
+// backend. An entry that also has a brew step (Claude Code) is installed by
+// brew, so an npm copy of it is still in the way.
+func npmOnly(e catalog.Entry, pkg string) bool {
+	found := false
+	for _, steps := range e.Install {
+		for _, s := range steps {
+			if s.Backend.IsBrew() {
+				return false
+			}
+			found = found || (s.Backend == catalog.BackendNPM && s.ID == pkg)
+		}
+	}
+	return found
 }
 
 func npmPackage(resolved, prefix string) (string, bool) {
