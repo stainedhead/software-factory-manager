@@ -16,7 +16,7 @@ This guide takes you from a clone of the repository to a machine with the agenti
 
 ## 2. Get `facman`
 
-Pick one of four ways. Each gives the same static binary with no runtime dependencies. The [root README](../README.md#install) has the archive names and checksum steps in full.
+Pick one of five ways. Each gives the same static binary with no runtime dependencies. The [root README](../README.md#install) has the archive names and checksum steps in full.
 
 ### Install script (recommended)
 
@@ -47,6 +47,17 @@ brew upgrade --cask facman
 ```
 
 Naming the cask in full trusts only that item under Homebrew 6 tap trust; never trust the whole tap for it. The cask removes the macOS quarantine attribute after install. On Linux, `brew install --cask` needs a Homebrew with Linux cask support; if it fails, use the install script.
+
+### macOS disk image (DMG)
+
+Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.2.1 have only `.tar.gz` archives. Open the image, then in Terminal:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo cp /Volumes/facman/facman /usr/local/bin/facman
+sudo xattr -d com.apple.quarantine /usr/local/bin/facman   # not signed by Apple yet; "No such xattr" is fine
+facman --version
+```
 
 ### Download an archive by hand
 
