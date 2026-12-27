@@ -7,8 +7,8 @@
 | 2. Research and data (`research.md`) | Done |
 | 3. Architecture and plan (design §2c, §5) | Done |
 | 4. Tasks (below) | Done |
-| 5. Implementation | Done: awaiting J's review of the pull request |
-| 6. Completion and archival | Not started: archive after the pull request merges |
+| 5. Implementation | Done |
+| 6. Completion and archival | Done: merged and archived 2026-12-27 |
 
 | Task | State |
 |---|---|

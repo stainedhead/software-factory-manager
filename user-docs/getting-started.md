@@ -29,10 +29,10 @@ The script picks the archive for your OS (macOS or Linux, WSL 2 included) and CP
 
 | You want | Run |
 |---|---|
-| A specific release | `bash install.sh --version 1.2.1` (or `FACMAN_VERSION=1.2.1`) |
+| A specific release | `bash install.sh --version X.Y.Z` (or `FACMAN_VERSION=X.Y.Z`), with a number from the [releases page](https://github.com/stainedhead/software-factory-manager/releases) |
 | Another directory | `bash install.sh --dir ~/bin` (or `FACMAN_INSTALL_DIR`) |
 | `/usr/local/bin` | `bash install.sh --dir /usr/local/bin --sudo`: `sudo` runs only for the copy. Without `--sudo`, a directory you cannot write to is an error. |
-| Options through the pipe | `curl -fsSL <url> \| bash -s -- --version 1.2.1` |
+| Options through the pipe | `curl -fsSL <url> \| bash -s -- --version X.Y.Z` |
 | To read the script first | `curl -fsSLO <url>`, read `install.sh`, then `bash install.sh` |
 
 If `~/.local/bin` is not on your `PATH`, the script prints the `export PATH=…` line to add to your shell profile. On a build image, pin `--version` so the tool is as repeatable as the configuration list.
@@ -50,7 +50,7 @@ Naming the cask in full trusts only that item under Homebrew 6 tap trust; never 
 
 ### macOS disk image (DMG)
 
-Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.3.0 have only `.tar.gz` archives. Open the image, then in Terminal:
+Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Disk images ship from v1.4.0 on; earlier releases have only `.tar.gz` archives. Open the image, then in Terminal:
 
 ```sh
 sudo mkdir -p /usr/local/bin
@@ -117,24 +117,24 @@ Use `facman scan --json` for a machine-readable report (schema v1). The [usage e
 
 ## 4. Plan: see exactly what would run
 
-`plan` is read-only too. It needs at least one profile. The built-in profiles are `agentic-factory` (the default for the TUI, which includes `base-dev`) and `base-dev` (developer basics).
+`plan` is read-only too. It needs at least one profile. The built-in profiles are `agentic-factory` (the default for the TUI, which includes the other two), `base-dev` (developer basics) and `dev-languages` ([development languages](development-languages.md)).
 
 ```console
 $ facman plan --profile agentic-factory
-Plan (profiles: agentic-factory), 20 command(s) in order:
+Plan (profiles: agentic-factory), 32 command(s) in order:
    1. claude-code        brew install --cask claude-code
    …
-   7. orca               brew tap stablyai/orca
-   8. orca               brew trust --cask stablyai/orca/orca   [after 7]
-   9. orca               brew install --cask stablyai/orca/orca   [may ask for sudo; after 8]
-  10. node               brew install node@24
+  10. orca               brew tap stablyai/orca
+  11. orca               brew trust --cask stablyai/orca/orca   [after 10]
+  12. orca               brew install --cask stablyai/orca/orca   [may ask for sudo; after 11]
+  13. pnpm               brew install pnpm
   …
 
 Not installed:
   paperclip: unavailable-here; needs the npm backend (Increment 2)
 ```
 
-Every line is the exact command `facman` would run, in order, with dependencies first. Optional packages, such as `gcloud-cli`, `azure-cli` or a container runtime, are left out until you ask for them with `--with` (for example `--with gcloud-cli`, or `--with colima` to pick a member of the `container-runtime` choice group). Anything already present in any form is not planned again.
+Every line is the exact command `facman` would run, in order, with dependencies first. Optional packages, such as `opencode`, `omp`, `gcloud-cli`, `azure-cli` or a container runtime, are left out until you ask for them with `--with` (for example `--with gcloud-cli`, or `--with colima` to pick a member of the `container-runtime` choice group). Anything already present in any form is not planned again.
 
 ## 5. Install: the TUI or `apply`
 
@@ -166,7 +166,7 @@ The TUI walks through five screens:
 
 *Review: the exact commands, in order. `Enter` here is your consent.*
 
-Both screenshots come from the real `facman` code in a 100-column terminal (44 rows for Plan, 64 for Review so the whole command list fits), run against a simulated Homebrew on an empty machine, so every package shows as absent. The Homebrew path shows `/opt/homebrew`, the Apple silicon default.
+Both screenshots come from the real `facman` code in a 100-column terminal (46 rows for Plan, 64 for Review so the whole command list fits), run against a simulated Homebrew on an empty machine, so every package shows as absent. The Homebrew path shows `/opt/homebrew`, the Apple silicon default.
 
 Review names the Homebrew it uses (`Homebrew: /opt/homebrew/bin/brew`): every `brew` command it lists runs that program, even if another `brew` comes first on your `PATH`.
 
@@ -178,10 +178,10 @@ Review names the Homebrew it uses (`Homebrew: /opt/homebrew/bin/brew`): every `b
 
 ```console
 $ facman apply --profile base-dev
-Plan (profiles: base-dev), 8 command(s) in order:
+Plan (profiles: base-dev), 11 command(s) in order:
    1. git                brew install git
    …
-   8. awscli             brew install awscli
+  11. awscli             brew install awscli
 
 Proceed? [y/N] y
 ==> [1] git: brew install git

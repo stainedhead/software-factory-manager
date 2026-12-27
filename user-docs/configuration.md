@@ -48,8 +48,9 @@ The short forms are recognized only as whole words. `-nop=x` and `-no` are usage
 
 | Profile | Contents |
 |---|---|
-| `agentic-factory` | Includes `base-dev`. Adds Claude Code, Claude Desktop, Copilot CLI, Antigravity CLI, Codex, Hermes Agent, Orca, Paperclip, uv, jq and ripgrep. Optional: GitHub Copilot app, a container runtime (OrbStack, Colima or Docker Desktop), the [local LLM hosts](local-llm-hosts.md) Ollama and oMLX, Session Manager plugin, gcloud CLI, Azure CLI and T3 Code. |
-| `base-dev` | git, GitHub CLI, tmux, Visual Studio Code, iTerm2 (macOS only), sqlite, Node.js 24 and AWS CLI v2. |
+| `agentic-factory` | Includes `base-dev` and `dev-languages`. Adds Claude Code, Claude Desktop, Copilot CLI, Antigravity CLI, Codex, Hermes Agent, Orca, Paperclip, uv, jq and ripgrep. Optional: GitHub Copilot app, OpenCode, OMP (oh-my-pi), a container runtime (OrbStack, Colima or Docker Desktop), the [local LLM hosts](local-llm-hosts.md) Ollama and oMLX, Session Manager plugin, gcloud CLI, Azure CLI and T3 Code. |
+| `base-dev` | git, GitHub CLI, tmux, Visual Studio Code, iTerm2 (macOS only), sqlite, Node.js 24 (with pnpm, ESLint and Prettier) and AWS CLI v2. |
+| `dev-languages` | Java, JavaScript (Node.js 24), TypeScript 7, Go and Rust, each with its build tools and linters. Optional: more languages, language tooling and database clients. See [Development languages](development-languages.md). |
 
 Paperclip is in the profile but is `unavailable-here` until the npm backend ships in Increment 2. Orca's Linux support is unverified, so on Linux it is reported, not installed. Node is installed as the keg-only `node@24`. `facman` never runs `brew link --force`, so the Summary prints the `PATH` line to add to your shell profile.
 

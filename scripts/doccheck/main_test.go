@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -13,6 +14,9 @@ func repo(makefile, agents string, guide string) fstest.MapFS {
 	fsys := fstest.MapFS{
 		"Makefile":  {Data: []byte(makefile)},
 		"AGENTS.md": {Data: []byte(agents)},
+		"README.md": {Data: []byte("bash install.sh --version X.Y.Z\n")},
+
+		"scripts/install/install.sh": {Data: []byte("VERSION=\"${FACMAN_VERSION:-}\"\n")},
 	}
 	for _, g := range FutureGuides {
 		fsys[g] = &fstest.MapFile{Data: []byte(goodNote)}
@@ -59,11 +63,62 @@ func TestCheck(t *testing.T) {
 }
 
 func TestCheckMissingFiles(t *testing.T) {
-	for _, drop := range []string{"Makefile", "AGENTS.md", FutureGuides[2]} {
+	for _, drop := range []string{"Makefile", "AGENTS.md", "README.md", "scripts/install/install.sh", FutureGuides[2]} {
 		fsys := repo(".PHONY: build\n", agentsOK, "")
 		delete(fsys, drop)
 		if _, err := check(fsys); err == nil {
 			t.Errorf("no error without %s", drop)
 		}
+	}
+}
+
+// Install docs never name a facman release, because the number goes stale
+// with the next tag.
+func TestReleaseProblems(t *testing.T) {
+	tests := []struct {
+		name, text string
+		want       int // problem line, 0 for none
+	}{
+		{"shell variable", "```sh\nVERSION=1.2.1   # the release you want\n```\n", 2},
+		{"installer option", "bash install.sh --version 1.2.1\n", 1},
+		{"installer option with equals", "bash install.sh --version=v1.2.1\n", 1},
+		{"installer environment variable", "x\n\nFACMAN_VERSION=1.4 bash install.sh\n", 3},
+		{"archive name", "curl -LO facman_1.2.1_linux_amd64.tar.gz\n", 1},
+		{"download link", "https://github.com/stainedhead/software-factory-manager/releases/download/v1.2.1/checksums.txt\n", 1},
+		{"tag in backticks", "tag `v1.2.1` gives `1.2.1`\n", 1},
+		{"placeholder", "bash install.sh --version X.Y.Z\nfacman_<version>_linux_amd64.tar.gz\n", 0},
+		{"resolved at run time", "VERSION=$(curl -fsSL \"$LATEST\")\nVERSION=${VERSION##*/v}\n", 0},
+		{"when a feature arrived", "Disk images ship from v1.4.0 on.\n", 0},
+		{"another tool", "node --version prints 24.11; facman setup --ref v1.2.0\n", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := releaseProblems("doc.md", tt.text)
+			if tt.want == 0 {
+				if len(got) != 0 {
+					t.Errorf("problems = %q, want none", got)
+				}
+				return
+			}
+			if len(got) != 1 || !strings.HasPrefix(got[0], fmt.Sprintf("doc.md:%d: ", tt.want)) {
+				t.Errorf("problems = %q, want one on line %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCheckScansInstallDocs(t *testing.T) {
+	for _, name := range []string{"README.md", "user-docs/getting-started.md", "scripts/install/install.sh", "scripts/dmg/INSTALL.txt"} {
+		t.Run(name, func(t *testing.T) {
+			fsys := repo(".PHONY: build\n", agentsOK, "")
+			fsys[name] = &fstest.MapFile{Data: []byte("install.sh --version 1.2.1\n")}
+			problems, err := check(fsys)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(problems) != 1 || !strings.HasPrefix(problems[0], name+":1: ") {
+				t.Errorf("problems = %q, want one in %s", problems, name)
+			}
+		})
 	}
 }

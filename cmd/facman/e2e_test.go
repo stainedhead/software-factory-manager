@@ -836,3 +836,35 @@ func TestPlanLLMHosts(t *testing.T) {
 		})
 	}
 }
+
+// OpenCode and OMP (design §2 rows 26 and 27): optional agents, off by
+// default. OMP comes from its vendor's tap, so it is trusted as one item
+// before the install; a default plan never touches that tap.
+func TestPlanOptionalAgents(t *testing.T) {
+	want := []string{"brew install opencode", "brew tap can1357/tap", "brew trust --formula can1357/tap/omp", "brew install can1357/tap/omp"}
+	tests := []struct {
+		name string
+		m    machine
+		with []string
+		want []string
+	}{
+		{"off by default", machine{}, nil, nil},
+		{"both on macOS", machine{}, []string{"--with", "opencode", "--with", "omp"}, want},
+		{"both on headless Linux", machine{goos: "linux"}, []string{"--with", "opencode", "--with", "omp"}, want},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, tt.m)
+			f.want(0, f.run(append([]string{"plan", "--json", "--profile", "agentic-factory"}, tt.with...)...))
+			var got []string
+			for _, a := range actions(f.doc()) {
+				if id := a["package_id"]; id == "opencode" || id == "omp" {
+					got = append(got, argv(a, 0))
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("commands = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

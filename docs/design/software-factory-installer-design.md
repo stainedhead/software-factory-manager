@@ -1,6 +1,8 @@
-# Software Factory Installer: Design (v0.6 draft)
+# Software Factory Installer: Design (v0.7 draft)
 
-*Status: draft v0.6 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+*Status: draft v0.7 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+
+*v0.7 changes (J, 2026-12-27): OpenCode and OMP (oh-my-pi) join the catalog as optional agents, both default off (§2 rows 26 and 27). OMP is the first formula from a third-party tap. Install docs no longer name a release number, and `make doccheck` keeps it that way (§8).*
 
 *v0.6 changes (J, 2026-12-27): Ollama and oMLX join the catalog as local LLM hosts, both default off, in their own Plan group directly below the container runtime (§2c, §7). A new `arch` entry field limits an entry to a CPU (§5).*
 
@@ -69,13 +71,15 @@ Researched 2026-11-14. "Cask" means a Homebrew cask (GUI app or prebuilt binary)
 | 23 | **Azure CLI** *(added, optional)* | `az` | **Formula** `azure-cli` | Microsoft's script or apt repo | `az` on PATH | All platforms. Large Python dependency tree. **Default off.** |
 | 24 | **Ollama** *(added by J, 2026-12-27, optional)* | Local LLM host with a CLI and an HTTP API (port 11434) | **Cask** `ollama-app` on macOS, `ollama-binary` on Linux | Formula `ollama`; vendor script on Linux | `ollama` on PATH; bundle `com.electron.ollama` | Details in §2c. **Default off.** |
 | 25 | **oMLX** *(added by J, 2026-12-27, optional)* | Local LLM host built on Apple's MLX, with a menu bar app, the `omlx` CLI and an OpenAI-compatible API (port 8000) | **Cask** `omlx` | The vendor's tap `jundot/omlx`; DMG from GitHub Releases | `omlx` on PATH; bundle `app.omlx` | **Apple silicon and macOS 15+ only.** Details in §2c. **Default off.** |
+| 26 | **OpenCode** *(asked for by J, 2026-12-27, optional)* | Open-source terminal coding agent (`opencode`) that works with many model providers | **Formula** `opencode` (homebrew-core) | Vendor script (`~/.opencode/bin`), npm `@opencode/cli` (1.x: `opencode-ai`), desktop app cask `opencode-desktop` | `opencode` on PATH | macOS, Linux and WSL. Bottles for Apple silicon and Linux only, so an Intel Mac builds it from source. The desktop app is not in the catalog. **Default off.** |
+| 27 | **OMP (oh-my-pi)** *(asked for by J, 2026-12-27, optional)* | Terminal coding agent (`omp`), a fork of the Pi coding agent | **Tap formula** `can1357/tap/omp` | Vendor script (`~/.local/bin/omp`), npm `@oh-my-pi/pi-coding-agent` (needs Bun), mise | `omp` on PATH; `omp --version` prints `omp/X.Y.Z` | macOS, Linux and WSL. Not in homebrew-core, so it needs tap trust, for this one formula only (§3b). **Default off.** |
 
 ### Implicit dependencies the manifest must model
 
 - **Xcode Command Line Tools.** Homebrew needs them. They are a bootstrap prerequisite and may need a GUI click or `softwareupdate`. Since v0.5 they are also the `native-toolchain` catalog entry (§2b), which Rust and the C++ tools require.
 - **Homebrew itself.** Checked and installed by the startup bootstrap (§4a). Note the prefix: `/opt/homebrew` on Apple Silicon, `/usr/local` on Intel, `/home/linuxbrew/.linuxbrew` on Linux and WSL.
 - **Node.js** is now an explicit catalog entry (row 15) rather than an implicit dependency. It is needed by Paperclip and by any npm fallback path. Paperclip's ≥ 24.11 requirement sets the floor. If the developer already has Node through nvm, fnm, asdf or Volta, `facman` must detect it and respect it rather than install a second Node (Q5).
-- **Tap** `stablyai/orca` for Orca.
+- **Taps** `stablyai/orca` for Orca and, when it is picked, `can1357/tap` for OMP.
 
 ### Packages with no Homebrew path
 
@@ -101,6 +105,8 @@ J's direction (2026-11-14) is to use Homebrew everywhere. Homebrew on Linux is T
 | oMLX | CLI cask | ✅ `omlx` (Apple silicon only) | ❌ | ❌ | Report it: it needs a Mac with Apple silicon |
 | Antigravity CLI (`agy`), replaces Gemini CLI | CLI cask | ✅ `antigravity-cli` | ✅ (x86_64, ARM64) | ✅ | — |
 | Hermes Agent | CLI formula | ✅ `hermes-agent` (Apple Silicon bottle; Intel builds from source) | ✅ `hermes-agent` (x86_64, ARM64) | ✅ same as Linux | — |
+| OpenCode | CLI formula | ✅ `opencode` (Apple Silicon bottle; Intel builds from source) | ✅ `opencode` (x86_64, ARM64) | ✅ same as Linux | — |
+| OMP (oh-my-pi) | CLI tap formula | ✅ `can1357/tap/omp` | ✅ `can1357/tap/omp` (x86_64, ARM64) | ✅ same as Linux | — |
 | Paperclip | npm | ✅ npm | ✅ npm | ✅ npm | Server only, no GUI. Reached from a browser on the Windows host through WSL localhost forwarding. |
 | GitHub Copilot app | GUI cask | ✅ `github-copilot-app` | ✅ same cask (x86_64, ARM64) | ⚠ install on **Windows host** | WSL: report it with the hint `winget …`, or use the later host backend |
 | T3 Code | GUI cask | ✅ `t3-code` | ✅ same cask (x86_64 AppImage; ARM64 not listed) | ⚠ install on **Windows host** | Same as above |
@@ -498,6 +504,8 @@ packages:
   - github-copilot-app: { optional: true }   # pre-unchecked in the TUI
   - antigravity-cli
   - codex
+  - opencode: { optional: true }                 # more agents, default off
+  - omp: { optional: true }
   - uv
   - jq
   - ripgrep
@@ -938,7 +946,7 @@ User-facing instructions for each file live in [`user-docs/`](../../user-docs/RE
 
 The deciding factor is that **the tool's job is to set up a machine that may have nothing on it**. A Go binary can be dropped by Jamf or curl and run with no runtime. Rust is equally viable, but it is slower to iterate on and fewer enterprise developers can maintain it. Textual has the nicest widgets, but it would make Python a prerequisite of the very tool that installs prerequisites.
 
-Distribution: a signed and notarized universal macOS binary on GitHub Releases, plus a Homebrew tap (`brew install --cask stainedhead/tap/facman`) for developers who already have brew, plus an MDM package for lab images. **Update 2026-12-14 (J):** until signing exists, releases ship unsigned per-architecture binaries with two install paths that Gatekeeper does not block: a curl install script (`scripts/install/install.sh`, checksum-verified, `~/.local/bin` by default, no root) and the tap, whose cask clears the quarantine attribute after install. A browser download needs `xattr -d com.apple.quarantine facman`. **Update 2026-12-27 (J):** releases also carry an unsigned disk image for each Mac processor (Apple silicon and Intel) next to the archives; the user clears the quarantine flag after copying `facman` out.
+Distribution: a signed and notarized universal macOS binary on GitHub Releases, plus a Homebrew tap (`brew install --cask stainedhead/tap/facman`) for developers who already have brew, plus an MDM package for lab images. **Update 2026-12-14 (J):** until signing exists, releases ship unsigned per-architecture binaries with two install paths that Gatekeeper does not block: a curl install script (`scripts/install/install.sh`, checksum-verified, `~/.local/bin` by default, no root) and the tap, whose cask clears the quarantine attribute after install. A browser download needs `xattr -d com.apple.quarantine facman`. **Update 2026-12-27 (J):** releases also carry an unsigned disk image for each Mac processor (Apple silicon and Intel) next to the archives; the user clears the quarantine flag after copying `facman` out. Install docs name no release number, because the version is only the git tag: they look up the latest release or say `X.Y.Z`, and `make doccheck` rejects a fixed number.
 
 ---
 
@@ -1001,7 +1009,7 @@ Distribution: a signed and notarized universal macOS binary on GitHub Releases, 
 
 ## 13. Install and usage (draft README content)
 
-*The module path is a placeholder: `github.com/<org>/software-factory-installer`. Replace it once the repo exists.*
+*The install steps that ship are in the [root README](../../README.md#install) and [Getting started](../../user-docs/getting-started.md). This section is the design they came from; the `-cl` examples arrive in Increment 3.*
 
 ### Prerequisites
 
@@ -1012,19 +1020,19 @@ Distribution: a signed and notarized universal macOS binary on GitHub Releases, 
 ### Option 1: run straight from the repo (no install)
 
 ```bash
-git clone https://github.com/<org>/software-factory-installer.git
-cd software-factory-installer
+git clone https://github.com/stainedhead/software-factory-manager.git
+cd software-factory-manager
 go run ./cmd/facman                          # opens the TUI
 go run ./cmd/facman scan                     # read-only: what's present, missing, managed
 go run ./cmd/facman apply -cl configs/build-macos.facman.yaml --dry-run
 ```
 
-`go run` compiles into a temporary cache on every invocation, so it is ideal for trying the tool, for contributors, and for teaching sessions. The repo will carry sample configs under `configs/` and the default catalog under `catalog/`, so `go run` works offline against the checked-in catalog (`--catalog ./catalog`).
+`go run` compiles into a temporary cache on every invocation, so it is ideal for trying the tool, for contributors, and for teaching sessions. The repo will carry sample configs under `configs/`. The default catalog is embedded in the binary, so `go run` needs no `--catalog`.
 
 ### Option 2: install from source with Go
 
 ```bash
-go install github.com/stainedhead/software-factory-manager/cmd/facman@latest     # or @v0.3.0 to pin
+go install github.com/stainedhead/software-factory-manager/cmd/facman@latest     # or @vX.Y.Z to pin
 facman --version
 ```
 
@@ -1098,6 +1106,8 @@ facman apply -cl configs/build-macos.facman.yaml --check   # fail the build if t
 - Orca: https://github.com/stablyai/orca
 - Ollama: https://github.com/ollama/ollama · casks `ollama-app`, `ollama-binary` and formula `ollama` (Homebrew sources)
 - oMLX: https://github.com/jundot/omlx · cask `omlx` (Homebrew cask source)
+- OpenCode: https://opencode.ai/docs/ · https://formulae.brew.sh/formula/opencode
+- OMP: https://omp.sh · npm `@oh-my-pi/pi-coding-agent` · install guide https://zenolab.app/blog/oh-my-pi-omp-guide/
 - T3 Code cask: https://formulae.brew.sh/cask/t3-code
 - Claude Code setup: https://code.claude.com/docs/en/setup · Claude cask: `claude` (Homebrew cask source)
 - Copilot CLI install: https://docs.github.com/en/copilot/how-tos/copilot-cli/install-copilot-cli · https://formulae.brew.sh/cask/copilot-cli

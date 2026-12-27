@@ -120,7 +120,7 @@ Every command except `--version`, `--about` and `--help` runs the same steps thr
 | Integration | `cmd/facman/integration_test.go` (`integration` tag) | Real Homebrew. `scan`, `plan` and `doctor` run read-only with a temp state directory, and skip without brew or as root (they fail instead when `FACMAN_INTEGRATION_MUTATE=1`, and `make integration` is verbose so CI shows each PASS or SKIP). The GNU `hello` install through `testdata/catalogs/integration` runs only with `FACMAN_INTEGRATION_MUTATE=1`, which CI sets on macOS only. |
 | Performance smoke | `cmd/facman/perf_test.go`, `adapter/tui` | `--version` well under its budget, scan of the full catalog on the fake machine in about 0.5 s, and the first TUI frame in 20 to 52 ms. |
 
-`make cover` reports 96.5% overall, 100% on every domain package and 97.4 to 100% on the use cases. CI runs the `go mod tidy` check, lint, `make archcheck`, `make doccheck`, `make cover`, `make integration`, `make build` and a `facman --version` smoke test on Linux and macOS, plus `make fuzz` and `make build-all` on Linux (see [.github/WORKFLOWS.md](../.github/WORKFLOWS.md)).
+`make cover` reports about 96% overall, 100% on every domain package and 97.4 to 100% on the use cases. CI runs the `go mod tidy` check, lint, `make archcheck`, `make doccheck`, `make cover`, `make integration`, `make build` and a `facman --version` smoke test on Linux and macOS, plus `make fuzz` and `make build-all` on Linux (see [.github/WORKFLOWS.md](../.github/WORKFLOWS.md)).
 
 ## Dependencies
 
@@ -135,7 +135,7 @@ Every command except `--version`, `--about` and `--help` runs the same steps thr
 
 Go 1.27 (the `go` directive in `go.mod`). Binaries are static for darwin and linux, amd64 and arm64 (`make build-all`, GoReleaser). Releases also carry one macOS disk image per processor, built and checked by [scripts/dmg](../scripts/dmg/) from a GoReleaser build hook, so the release workflow runs on macOS.
 
-Releases reach machines three ways, all built from the same GoReleaser archives and `checksums.txt`: `scripts/install/install.sh` (bash, needs `curl`, `tar` and `sha256sum` or `shasum`; tested by `scripts/install/install_test.go` against a fake release), the `facman` cask GoReleaser pushes to `stainedhead/homebrew-tap` (`homebrew_casks` in `.goreleaser.yaml`), and a manual download. See [.github/WORKFLOWS.md](../.github/WORKFLOWS.md#homebrew-tap).
+Releases reach machines four ways, all built by the same GoReleaser run and covered by `checksums.txt`: `scripts/install/install.sh` (bash, needs `curl`, `tar` and `sha256sum` or `shasum`; tested by `scripts/install/install_test.go` against a fake release), the `facman` cask GoReleaser pushes to `stainedhead/homebrew-tap` (`homebrew_casks` in `.goreleaser.yaml`), the macOS disk images, and a manual archive download. The install docs never name a release number: they look up the latest or say `X.Y.Z`, and `make doccheck` enforces that. See [.github/WORKFLOWS.md](../.github/WORKFLOWS.md#homebrew-tap).
 
 ## Acceptance evidence
 

@@ -8,8 +8,8 @@ It is for developers on mostly single-user lab Macs, for headless Linux build ma
 
 **Increment 1 (MVP) is built.** It is one static binary for macOS, Linux and WSL 2 that does the following:
 
-- Scans the 30-entry built-in catalog and reports each tool's ownership state and how it got there.
-- Plans the exact Homebrew commands for a profile (`agentic-factory`, `base-dev`), and refuses to install over files it does not own.
+- Scans the built-in catalog (agents, languages, developer basics, cloud CLIs, container runtimes and local LLM hosts) and reports each tool's ownership state and how it got there.
+- Plans the exact Homebrew commands for a profile (`agentic-factory`, `base-dev`, `dev-languages`), and refuses to install over files it does not own.
 - Installs after explicit consent, from the TUI or `facman apply`, and bootstraps Homebrew when it is missing.
 - Records every action, with who consented, in a local audit log.
 - Reports status and diagnoses conflicts and tap trust (`facman doctor`), with `--json` output on every command.
