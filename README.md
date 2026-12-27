@@ -64,15 +64,17 @@ Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) u
 
 Disk images ship from v1.4.0 on; earlier releases have only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
 
-`facman` is a command-line tool, so there is no app to drag to Applications. Open the disk image, then install from Terminal:
+`facman` is a command-line tool, so there is no app to drag to Applications. Open the disk image, then install from Terminal. Each image opens as its own volume, `/Volumes/facman-X.Y.Z` (v1.4.0 and v1.4.1 images open as `/Volumes/facman`, so eject one before opening the other, and use that path).
 
 ```sh
 sudo mkdir -p /usr/local/bin
-sudo cp /Volumes/facman/facman /usr/local/bin/facman       # or any directory on your PATH
+sudo cp /Volumes/facman-*/facman /usr/local/bin/facman     # or any directory on your PATH
 sudo xattr -d com.apple.quarantine /usr/local/bin/facman   # see below
-facman --version
-hdiutil detach /Volumes/facman                             # eject the disk image
+facman --version                                           # should be the release you downloaded
+hdiutil detach /Volumes/facman-*                           # eject the disk image
 ```
+
+If `cp` says that the target is not a directory, images of two releases are open: eject the older one and run it again. If `facman --version` prints an older release, `which -a facman` lists every copy on your `PATH`; the first one runs. A copy from the install script is in `~/.local/bin`.
 
 The binary is not yet signed or notarized by Apple, so macOS blocks a copy downloaded with a browser until the `xattr` line removes its quarantine flag. "No such xattr" means the flag was not set, and is fine. To verify the download first, get `checksums.txt` from the same [release](https://github.com/stainedhead/software-factory-manager/releases/latest) and run `shasum -a 256 --ignore-missing -c checksums.txt` in the download folder.
 
