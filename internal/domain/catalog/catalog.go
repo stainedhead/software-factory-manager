@@ -187,6 +187,10 @@ type Entry struct {
 	VersionPolicy VersionPolicy
 	// Requires lists dependencies, planned first.
 	Requires []Requirement
+	// Provides lists the packages this one brings along (a desktop app with
+	// its own CLI). They are left out of a selection that includes this
+	// entry, or when it is installed already, unless asked for by name.
+	Provides []string
 	// SatisfiesIf makes another provenance count as present.
 	SatisfiesIf *Satisfaction
 	// RejectIf marks old versions as not the wanted tool.

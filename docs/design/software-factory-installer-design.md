@@ -2,7 +2,7 @@
 
 *Status: draft v0.8 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
 
-*v0.8 changes (J, 2026-12-27): the Hermes desktop app joins the catalog as a separate option, default off, for Apple silicon Macs. The Hermes CLI stays on by default on every platform (§2 row 1, §2a).*
+*v0.8 changes (J, 2026-12-27): the Hermes desktop app joins the catalog as a separate option, default off, for Apple silicon Macs. The Hermes CLI stays on by default on every platform, and is left out where the app is selected or installed, through a new `provides` entry field (§2 row 1, §2a, §5).*
 
 *v0.7 changes (J, 2026-12-27): OpenCode and OMP (oh-my-pi) join the catalog as optional agents, both default off (§2 rows 26 and 27). OMP is the first formula from a third-party tap. Install docs no longer name a release number, and `make doccheck` keeps it that way (§8).*
 
@@ -533,6 +533,8 @@ The catalog and profiles live in **one git repo** owned by the platform team. `f
 **`advisory` entries (v0.5).** An entry marked `advisory: true` may have only `report` or `host-report` install steps. When it is missing, the entries that require it are planned anyway, and the plan carries one `advisory-missing` warning naming them with the entry's hint. A non-advisory requirement that is unavailable still excludes its dependents. The native toolchain is the only advisory entry (§2b).
 
 **`arch` (v0.6).** An entry can list the CPUs its install steps work on, for example `arch: [arm64]`. On another CPU it is `unavailable-here` with the reason. `report` steps are not affected. oMLX (§2c) and the Hermes desktop app (§2 row 1) use it.
+
+**`provides` (v0.8).** An entry can list packages it brings along. When it is selected and installable, or already present, they are left out unless named with `--with` or needed by another selected entry. `hermes-desktop` provides `hermes-agent`, because the app links its own `hermes` command.
 
 ---
 

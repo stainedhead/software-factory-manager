@@ -225,6 +225,8 @@ func (d *decoder) entry(id string, n *yaml.Node, path string) catalog.Entry {
 			e.VersionPolicy = catalog.VersionPolicy(d.str(f.value, fp))
 		case "requires":
 			e.Requires = d.requires(f.value, fp)
+		case "provides":
+			e.Provides = d.strList(f.value, fp)
 		case "satisfies_if":
 			e.SatisfiesIf = &catalog.Satisfaction{}
 			for _, g := range d.fields(f.value, fp) {

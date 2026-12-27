@@ -8,6 +8,8 @@
 #     without a wsl block are Windows-host items (winget hint from detect).
 #   - arch: [arm64] limits an entry to that CPU; other machines show it as
 #     unavailable here.
+#   - provides: [id] lists packages this one brings along; they are left out
+#     when it is selected or installed, unless named with --with.
 #   - backends: brew-formula, brew-cask, npm (no adapter until Increment 2),
 #     report and host-report (never install; show the hint).
 #   - tap items use the full tap path as id, the tap, and trust: item.
@@ -235,6 +237,7 @@ packages:
       wsl:
         - backend: host-report
           hint: "Install on the Windows host (Windows 11 22H2 or later): https://hermesagent.com/desktop"
+    provides: [hermes-agent]       # links its own hermes into ~/.local/bin when first opened
     version_policy: delegate       # updates itself
 
   orca:

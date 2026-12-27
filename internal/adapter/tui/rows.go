@@ -147,6 +147,9 @@ func itemRow(it catalog.DesiredItem, st ownership.PackageStatus) row {
 		default:
 			r.selectable = true
 			r.note = wantedNote(it)
+			if it.ProvidedBy != "" {
+				r.note = it.ProvidedBy + " provides it; tick to install both"
+			}
 		}
 	case ownership.StateConflict:
 		r.box, r.greyed, r.checked = true, true, false
@@ -377,7 +380,7 @@ func (m *Model) toggle(r row) {
 			}
 		} else {
 			m.sel.Without = remove(m.sel.Without, r.id)
-			if !it.Required {
+			if !it.Required || it.ProvidedBy != "" {
 				m.sel.With = append(m.sel.With, r.id)
 			}
 		}

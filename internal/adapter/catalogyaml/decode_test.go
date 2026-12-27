@@ -33,6 +33,7 @@ packages:
     kind: gui
     platforms: [darwin]
     arch: [arm64]
+    provides: [zeta]
     sign_in_required: true
     detect:
       bundle_ids: [com.example.alpha]
@@ -87,6 +88,9 @@ func TestDecodeCatalog(t *testing.T) {
 	}
 	if !slices.Equal(a.Arch, []string{"arm64"}) || z.Arch != nil {
 		t.Errorf("arch = %v, %v; want arm64 only on alpha", a.Arch, z.Arch)
+	}
+	if !slices.Equal(a.Provides, []string{"zeta"}) {
+		t.Errorf("provides = %v, want zeta", a.Provides)
 	}
 	if z.Kind != catalog.KindCLI || z.Display != "Zeta" || z.VersionPolicy != catalog.PolicyTrack {
 		t.Errorf("zeta = %+v", z)

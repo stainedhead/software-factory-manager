@@ -317,3 +317,53 @@ func TestResolveSelectionWithout(t *testing.T) {
 		})
 	}
 }
+
+// A desktop app that brings its own CLI replaces the CLI package when it is
+// going to be installed or is installed already, unless the CLI is asked
+// for by name or something else needs it.
+func TestResolveProvidedItems(t *testing.T) {
+	c := Catalog{
+		Entries: []Entry{
+			{ID: "python", Kind: KindCLI},
+			{ID: "cli", Kind: KindCLI, Requires: []Requirement{{Package: "python"}}},
+			{ID: "app", Kind: KindGUI, Provides: []string{"cli"}},
+			{ID: "plugin", Kind: KindCLI, Requires: []Requirement{{Package: "cli"}}},
+		},
+		Profiles: map[string]Profile{
+			"p":     {Name: "p", Packages: []ProfilePackage{{ID: "cli"}, {ID: "app", Optional: true}, {ID: "plugin", Optional: true}}},
+			"other": {Name: "other", Packages: []ProfilePackage{{ID: "app"}}},
+		},
+	}
+	tests := []struct {
+		name string
+		sel  Selection
+		want []string
+		by   string
+	}{
+		{"app not selected", Selection{}, []string{"python", "cli"}, ""},
+		{"app selected", Selection{With: []string{"app"}}, []string{"app"}, "app"},
+		{"app selected but unavailable", Selection{With: []string{"app"}, Unavailable: []string{"app"}}, []string{"python", "cli", "app"}, ""},
+		{"app installed already", Selection{Present: []string{"app"}}, nil, "app"},
+		{"both by name", Selection{With: []string{"app", "cli"}}, []string{"python", "cli", "app"}, ""},
+		{"CLI unticked too", Selection{With: []string{"app"}, Without: []string{"cli"}}, []string{"app"}, "app"},
+		{"CLI needed by another item", Selection{With: []string{"app", "plugin"}}, []string{"python", "cli", "app", "plugin"}, ""},
+		{"CLI not in the profile", Selection{Profiles: []string{"other"}}, []string{"app"}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.sel.Profiles == nil {
+				tt.sel.Profiles = []string{"p"}
+			}
+			d, err := ResolveSelection(c, tt.sel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := d.SelectedIDs(); !slices.Equal(got, tt.want) {
+				t.Errorf("selected = %v, want %v", got, tt.want)
+			}
+			if it, _ := d.Item("cli"); it.ProvidedBy != tt.by {
+				t.Errorf("ProvidedBy = %q, want %q", it.ProvidedBy, tt.by)
+			}
+		})
+	}
+}

@@ -128,6 +128,14 @@ func (c Catalog) entryProblems(e Entry, ids map[string]bool) []string {
 			add("unknown requires %q", r.Package)
 		}
 	}
+	for _, id := range e.Provides {
+		switch {
+		case id == e.ID:
+			add("provides itself")
+		case !ids[id]:
+			add("unknown provides %q", id)
+		}
+	}
 	if e.Advisory {
 	advisory:
 		for _, k := range sortedInstallKeys(e) {

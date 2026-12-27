@@ -871,6 +871,7 @@ func TestPlanOptionalAgents(t *testing.T) {
 
 // Hermes (design §2 row 1): the CLI is on by default everywhere, and the
 // desktop app is a separate option that only Apple silicon Macs can install.
+// The app brings its own CLI, so selecting it leaves the CLI package out.
 func TestPlanHermes(t *testing.T) {
 	const cli, app = "brew install hermes-agent", "brew install --cask hermes-desktop"
 	tests := []struct {
@@ -882,7 +883,8 @@ func TestPlanHermes(t *testing.T) {
 		out string
 	}{
 		{"CLI only by default", machine{}, nil, []string{cli}, cli},
-		{"both on Apple silicon", machine{}, []string{"--with", "hermes-desktop"}, []string{cli, app}, app},
+		{"app instead of the CLI on Apple silicon", machine{}, []string{"--with", "hermes-desktop"}, []string{app}, "hermes-desktop provides it"},
+		{"both by name", machine{}, []string{"--with", "hermes-desktop", "--with", "hermes-agent"}, []string{cli, app}, app},
 		{"app is not planned on Linux", machine{goos: "linux"}, []string{"--with", "hermes-desktop"}, []string{cli}, "hermes-desktop"},
 	}
 	for _, tt := range tests {

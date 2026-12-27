@@ -208,12 +208,17 @@ func (s *Service) wanted(in Input) ([]string, []plan.Exclusion) {
 			}
 		}
 	}
-	// required items the developer unticked (TUI Plan screen): reported
+	// required items the developer unticked (TUI Plan screen), or that a
+	// selected or installed package provides: reported
 	// when they are missing, so Summary says why they were not installed.
 	for _, it := range in.Desired.Items {
 		st, ok := in.Statuses[it.ID]
 		if it.Required && !it.Selected && !groups[it.ID] && ok && st.Offered && st.State == ownership.StateAbsent {
-			excluded = append(excluded, plan.Exclusion{PackageID: it.ID, Reason: plan.ExcludedNotSelected, Detail: "unticked on the Plan screen"})
+			detail := "unticked on the Plan screen"
+			if it.ProvidedBy != "" {
+				detail = it.ProvidedBy + " provides it"
+			}
+			excluded = append(excluded, plan.Exclusion{PackageID: it.ID, Reason: plan.ExcludedNotSelected, Detail: detail})
 		}
 	}
 	var ids []string

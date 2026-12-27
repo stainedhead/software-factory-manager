@@ -324,3 +324,42 @@ func TestLLMHostGroup(t *testing.T) {
 		})
 	}
 }
+
+// Ticking an app that brings its own CLI unticks the CLI, which can still be
+// ticked again to have both.
+func TestToggleProvidedItem(t *testing.T) {
+	cat := catalog.Catalog{
+		Entries: []catalog.Entry{{ID: "cli", Kind: catalog.KindCLI}, {ID: "app", Kind: catalog.KindGUI, Provides: []string{"cli"}}},
+		Profiles: map[string]catalog.Profile{"p": {Name: "p", Packages: []catalog.ProfilePackage{
+			{ID: "cli"}, {ID: "app", Optional: true}}}},
+	}
+	statuses := map[string]ownership.PackageStatus{
+		"cli": {PackageID: "cli", State: ownership.StateAbsent, Offered: true},
+		"app": {PackageID: "app", State: ownership.StateAbsent, Offered: true},
+	}
+	m := &Model{sel: catalog.Selection{Profiles: []string{"p"}}, steps: &fakeSteps{res: session.Result{Catalog: &cat}}}
+	m.desired, _ = m.steps.Resolve(m.sel)
+	rowOf := func(id string) row {
+		t.Helper()
+		for _, r := range buildRows(cat, m.desired, statuses) {
+			if r.id == id {
+				return r
+			}
+		}
+		t.Fatalf("no row %s", id)
+		return row{}
+	}
+	steps := []struct {
+		press    string
+		app, cli bool
+	}{{"app", true, false}, {"cli", true, true}, {"cli", true, false}, {"cli", true, true}, {"app", false, true}}
+	for i, s := range steps {
+		m.toggle(rowOf(s.press))
+		if a, c := rowOf("app"), rowOf("cli"); a.checked != s.app || c.checked != s.cli {
+			t.Errorf("step %d (%s): app %v, cli %v; want %v, %v", i, s.press, a.checked, c.checked, s.app, s.cli)
+		}
+		if i == 0 && !strings.Contains(rowOf("cli").note, "app provides it") {
+			t.Errorf("note = %q", rowOf("cli").note)
+		}
+	}
+}

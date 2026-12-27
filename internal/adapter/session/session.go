@@ -417,11 +417,29 @@ func (r *Run) Plan(ctx context.Context, profiles, with []string) error {
 // Resolve resolves a selection against the run's catalog without planning
 // (the TUI Plan screen re-resolves on every toggle). Errors are exit 3.
 func (r *Run) Resolve(sel catalog.Selection) (catalog.DesiredSet, error) {
-	d, err := catalog.ResolveSelection(*r.res.Catalog, sel)
+	d, err := catalog.ResolveSelection(*r.res.Catalog, r.onThisMachine(sel))
 	if err != nil {
 		return d, asKind(failure.KindValidation, "resolving the profiles", err)
 	}
 	return d, nil
+}
+
+// onThisMachine adds what the scan found to sel: the packages that are here
+// already and those that will not be installed here.
+func (r *Run) onThisMachine(sel catalog.Selection) catalog.Selection {
+	sel.Present, sel.Unavailable = nil, nil
+	if r.res.Scan == nil {
+		return sel
+	}
+	for _, st := range r.res.Scan.Statuses {
+		switch {
+		case st.Present():
+			sel.Present = append(sel.Present, st.PackageID)
+		case !st.Offered || st.Incomplete || st.State == ownership.StateUnavailableHere:
+			sel.Unavailable = append(sel.Unavailable, st.PackageID)
+		}
+	}
+	return sel
 }
 
 // PlanSelection is Plan for a selection with deselected items (the TUI
@@ -429,7 +447,7 @@ func (r *Run) Resolve(sel catalog.Selection) (catalog.DesiredSet, error) {
 // pre-flight then checks the newly selected items too.
 func (r *Run) PlanSelection(ctx context.Context, sel catalog.Selection) error {
 	cat := *r.res.Catalog
-	desired, err := catalog.ResolveSelection(cat, sel)
+	desired, err := catalog.ResolveSelection(cat, r.onThisMachine(sel))
 	if err != nil {
 		return asKind(failure.KindValidation, "resolving the profiles", err)
 	}

@@ -7,9 +7,10 @@
 ## Acceptance criteria
 
 1. `hermes-agent` stays on by default on macOS, Linux and WSL.
-2. `hermes-desktop` is optional in `agentic-factory`, starts unticked, and can be selected in the TUI or with `--with` on an Apple silicon Mac, alongside the CLI.
+2. `hermes-desktop` is optional in `agentic-factory`, starts unticked, and can be selected in the TUI or with `--with` on an Apple silicon Mac.
 3. On an Intel Mac and Linux the app is `unavailable-here` with the reason. On WSL a hint points to the Windows host.
-4. `make check` passes; design, user-docs, ADR and READMEs are updated in the same change.
+4. The app brings its own `hermes`, so the CLI is left out when the app is selected and installable, or already installed (J chose this on 2026-12-27). Naming both installs both.
+5. `make check` passes; design, user-docs, ADR and READMEs are updated in the same change.
 
 ## Non-goals
 

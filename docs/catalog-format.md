@@ -65,6 +65,10 @@ No value may contain a control character (escape, newline, tab and the like).
 
 `arch` lists the CPUs (`arm64`, `amd64`) an entry's install steps work on. On any other CPU the entry is `unavailable-here` with a reason such as "needs Apple silicon (arm64); this machine is amd64". A `report` or `host-report` step keeps its own hint on every CPU. An unknown value, or `arch` on a choice group, is exit 3. The built-in `omlx` and `hermes-desktop` use it.
 
+### `provides`
+
+`provides` lists the packages an entry brings along, such as a desktop app that installs its own CLI. When the entry is selected and can be installed here, or is already installed, those packages are left out as `not-selected` with the reason "<entry> provides it". Naming one with `--with`, or ticking it again on the Plan screen, installs both. An item that another selected entry `requires` stays selected. An unknown ID, or an entry that provides itself, is exit 3. The built-in `hermes-desktop` provides `hermes-agent`.
+
 ### `advisory`
 
 An entry with `advisory: true` must have only `report` or `host-report` install steps (exit 3 otherwise). When it is missing on this machine, the entries that `requires` it are still planned, and the plan carries one warning (code `advisory-missing`) that names them and shows the entry's hint. Without the flag, an unavailable requirement excludes its dependents as `dependency-excluded`. The built-in `native-toolchain` (Xcode CLT or `build-essential`) is advisory, so Rust and CMake are installed on a machine without a C compiler, with a warning.
