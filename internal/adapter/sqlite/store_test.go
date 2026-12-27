@@ -456,7 +456,10 @@ func TestConcurrentFirstOpen(t *testing.T) {
 func TestOpenWaitsForWALSwitch(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "state.db")
-	other, err := sql.Open("sqlite", "file:"+path)
+	// Like every facman connection, this one waits for locks. Without a
+	// busy_timeout its COMMIT fails if it meets one of Open's attempts, and the
+	// write lock is then never released.
+	other, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}
