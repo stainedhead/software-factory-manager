@@ -55,6 +55,42 @@ The phased plan is in the [design](docs/design/software-factory-installer-design
 
 Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) user account. Homebrew is not required in advance: if it is missing, `facman` offers to install it with the official installer.
 
+### Install script (curl)
+
+The quickest way onto a lab machine. The [install script](scripts/install/install.sh) detects macOS or Linux (WSL 2 included) and amd64 or arm64 (on Apple silicon it picks the native build, even under Rosetta), downloads the matching archive from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest), verifies its SHA-256 against `checksums.txt`, and installs `facman` into `~/.local/bin`. It needs only `curl`, `tar` and `sha256sum` or `shasum`, and never needs root.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/stainedhead/software-factory-manager/main/scripts/install/install.sh | bash
+```
+
+To read the script before running it, download it first:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/stainedhead/software-factory-manager/main/scripts/install/install.sh
+less install.sh
+bash install.sh --version 1.2.1                   # pin a release; default: latest
+bash install.sh --dir /usr/local/bin --sudo       # system-wide; sudo runs only for the copy
+```
+
+| Option | Environment variable | Default |
+|---|---|---|
+| `--version X.Y.Z` | `FACMAN_VERSION` | the latest release |
+| `--dir DIR` | `FACMAN_INSTALL_DIR` | `~/.local/bin` |
+| `--sudo` | `FACMAN_USE_SUDO=1` | off: a directory you cannot write to is an error, never a silent `sudo` |
+
+Through a pipe, pass options after `bash -s --`, for example `curl -fsSL <url> | bash -s -- --version 1.2.1`. If `~/.local/bin` is not on your `PATH`, the script prints the line to add. From the next release on, each release also carries its own copy of `install.sh`.
+
+### Homebrew
+
+> **Pending:** the `stainedhead/homebrew-tap` repository and its release token are not set up yet, so this does not work until the first release after that. Use the install script until then.
+
+```sh
+brew install --cask stainedhead/tap/facman
+brew upgrade --cask facman                     # later releases
+```
+
+GoReleaser publishes a cask (`Casks/facman.rb`) to the tap on every release. Naming the cask in full also trusts that one item under Homebrew 6 tap trust, so no `brew trust` step is needed. The cask clears the macOS quarantine attribute after install, because the binary is not signed or notarized. On Linux it needs a Homebrew with cask support for Linux; if `brew install --cask` fails there, use the install script.
+
 ### Download a release binary
 
 Release binaries are built by [GoReleaser](.goreleaser.yaml) when a `v*` tag is pushed, and published with a `checksums.txt` file on [GitHub Releases](https://github.com/stainedhead/software-factory-manager/releases) ([latest release](https://github.com/stainedhead/software-factory-manager/releases/latest)).
@@ -79,7 +115,13 @@ sudo install -m 0755 facman /usr/local/bin/facman  # or any directory on your PA
 facman --version
 ```
 
-The binaries are static (`CGO_ENABLED=0`) and carry the release version in `facman --version`. They are not yet signed or notarized, so on macOS a binary downloaded by a browser may need `xattr -d com.apple.quarantine facman`; `curl` downloads are not quarantined. A Homebrew tap is planned.
+The binaries are static (`CGO_ENABLED=0`) and carry the release version in `facman --version`.
+
+**macOS and unsigned binaries.** The binaries are not yet signed or notarized by Apple. Downloads made with `curl`, `wget`, the install script or Homebrew are not blocked. A file downloaded with a **web browser** gets the `com.apple.quarantine` attribute, and Gatekeeper then refuses to run it ("cannot be opened because the developer cannot be verified"). Clear the attribute on that one file, after checking it against `checksums.txt`:
+
+```sh
+xattr -d com.apple.quarantine facman     # the extracted binary; "No such xattr" means it was not quarantined
+```
 
 ### Install from source
 

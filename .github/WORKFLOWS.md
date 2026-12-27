@@ -5,11 +5,17 @@ Repository automation and agent instructions.
 | Path | Purpose |
 |---|---|
 | `workflows/ci.yml` | On every PR and push to `main`, on Linux and macOS: `go mod tidy` check, lint (`golangci-lint`, which also lints the `integration`-tagged files), `make cover`, `make integration`, `make archcheck`, `make build` and a `bin/facman --version` smoke test; on Linux also `make fuzz` (10 s per parser) and `make build-all` with a check that the four release binaries exist |
-| `workflows/release.yml` | On a `v*` tag: installs `golangci-lint` (same version as CI), runs `make check`, then GoReleaser publishes binaries and checksums to GitHub Releases |
+| `workflows/release.yml` | On a `v*` tag: installs `golangci-lint` (same version as CI), runs `make check`, then GoReleaser publishes binaries, checksums and `install.sh` to GitHub Releases and, when the `HOMEBREW_TAP_GITHUB_TOKEN` secret is set, the `facman` cask to `stainedhead/homebrew-tap` |
 | `copilot-instructions.md` | Points Copilot at [../AGENTS.md](../AGENTS.md) |
 
 ### Integration tests
 
 `make integration` runs `go test -race -tags integration -v -run '^TestIntegration' ./...`, verbose so the log shows `--- PASS` or `--- SKIP` for each `TestIntegration*` (unit tests run in `make cover`). The real-Homebrew tests in `cmd/facman/integration_test.go` and the `brew info` contract test in `internal/adapter/brew/contract_integration_test.go` (spec I1-14) skip when Homebrew is missing or when running as root, but **fail** in those cases when `FACMAN_INTEGRATION_MUTATE=1`, so the macOS job cannot pass by skipping; otherwise they run `scan`, `plan` and `doctor` read-only with a temporary state directory. The one test that changes the machine installs GNU `hello` through `--catalog testdata/catalogs/integration` and uninstalls it afterwards. It runs only when `FACMAN_INTEGRATION_MUTATE=1`, which `ci.yml` sets on macOS runners only, and it skips when `hello` is already installed or the Homebrew prefix belongs to another user. Never set the variable on a machine you care about.
 
-GoReleaser config is [../.goreleaser.yaml](../.goreleaser.yaml). Release process and CI rules are in [../AGENTS.md](../AGENTS.md). Signing, notarization and the Homebrew tap are not set up yet (see the [design](../docs/design/software-factory-installer-design.md)). Back to the [root README](../README.md).
+GoReleaser config is [../.goreleaser.yaml](../.goreleaser.yaml). Release process and CI rules are in [../AGENTS.md](../AGENTS.md).
+
+### Homebrew tap
+
+`.goreleaser.yaml` has a `homebrew_casks` entry (casks replaced formulae for prebuilt binaries in GoReleaser v2.10). On each release it writes `Casks/facman.rb` to `stainedhead/homebrew-tap`, so users run `brew install --cask stainedhead/tap/facman`. The push uses the `HOMEBREW_TAP_GITHUB_TOKEN` repository secret, a fine-grained token with **Contents: read and write** on `stainedhead/homebrew-tap` only, because the workflow's `GITHUB_TOKEN` cannot write to another repository. While the secret is unset the cask upload is skipped and the release still succeeds; prerelease tags (`v1.3.0-rc1`) skip it too. The cask's post-install step clears `com.apple.quarantine` on macOS, because the binary is not signed. Check the config locally with `goreleaser check` and `goreleaser release --snapshot --clean`, which writes the cask to `dist/homebrew/Casks/facman.rb` without publishing.
+
+Signing and notarization are not set up yet (see the [design](../docs/design/software-factory-installer-design.md)). Back to the [root README](../README.md).
