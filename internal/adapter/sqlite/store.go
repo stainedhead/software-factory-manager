@@ -18,7 +18,7 @@ import (
 	"strconv"
 	"time"
 
-	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" driver
+	"modernc.org/sqlite" // also registers the pure-Go "sqlite" driver
 
 	"github.com/stainedhead/software-factory-manager/internal/domain/appinfo"
 	"github.com/stainedhead/software-factory-manager/internal/domain/failure"
@@ -26,6 +26,12 @@ import (
 
 // SchemaVersion is the newest migration this build knows.
 const SchemaVersion = 1
+
+const (
+	busyTimeout = 5 * time.Second       // how long to wait for another process's lock
+	busyRetry   = 20 * time.Millisecond // pause between connection attempts
+	sqliteBusy  = 5                     // SQLITE_BUSY, the low byte of its extended codes
+)
 
 // sqliteMagic starts every SQLite database file.
 var sqliteMagic = []byte("SQLite format 3\x00")
@@ -74,18 +80,45 @@ func Open(ctx context.Context, path string, now func() time.Time) (*Store, error
 	if err := checkHeader(path); err != nil {
 		return nil, err
 	}
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+	dsn := "file:" + path + "?_pragma=busy_timeout(" + strconv.FormatInt(busyTimeout.Milliseconds(), 10) + ")&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, bootstrapErr(path, err)
 	}
 	db.SetMaxOpenConns(1) // one writer; also keeps an in-process view consistent
 	s := &Store{db: db, path: path, now: now}
+	if err := s.connect(ctx); err != nil {
+		_ = db.Close()
+		return nil, bootstrapErr(path, err)
+	}
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 	return s, nil
+}
+
+// connect makes the one pooled connection, which applies the DSN's pragmas.
+// Two processes that switch a fresh file to WAL at the same moment conflict
+// while upgrading a read lock, and SQLite reports that SQLITE_BUSY at once
+// instead of waiting for busy_timeout. So connect retries it for as long.
+func (s *Store) connect(ctx context.Context) error {
+	deadline := time.Now().Add(busyTimeout)
+	for {
+		err := s.db.PingContext(ctx)
+		if err == nil {
+			return nil
+		}
+		var se *sqlite.Error
+		if !errors.As(err, &se) || se.Code()&0xff != sqliteBusy || time.Now().After(deadline) {
+			return fmt.Errorf("connecting: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("connecting: %w", ctx.Err())
+		case <-time.After(busyRetry):
+		}
+	}
 }
 
 func bootstrapErr(path string, err error) error {
