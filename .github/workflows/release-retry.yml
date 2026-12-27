@@ -1,0 +1,41 @@
+name: Retry release
+
+# Re-runs a release that got no macOS runner, with growing waits (scripts/releaseretry).
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Release run to retry: the number after /actions/runs/ in its address"
+        required: true
+
+permissions:
+  contents: read
+  actions: write # re-run the release
+
+concurrency:
+  group: release-retry-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    # One job follows the release through every try, so its own re-runs (made as
+    # github-actions[bot]) must not start another.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    # The waits add up to 2 h 15 min, and each try can queue for 15 minutes.
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+      - name: Re-run until a runner is free
+        run: ./scripts/releaseretry/retry.sh "$RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          # Started by hand: someone wants a try now.
+          RETRY_WAITS: ${{ github.event_name == 'workflow_dispatch' && '0 5 10 20 40 60' || '5 10 20 40 60' }}

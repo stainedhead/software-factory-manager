@@ -93,6 +93,7 @@ Every push to `main` and every pull request runs the full pipeline; a release ru
 |---|---|---|
 | Pull request, push to `main` | `.github/workflows/ci.yml` | `go mod tidy` check, `golangci-lint`, `make archcheck`, `make doccheck`, `make cover`, `make integration`, `make build` and a `facman --version` smoke test, on Linux and macOS; on Linux also `make fuzz` and `make build-all`; on macOS also `make dmg` |
 | Tag `v*` | `.github/workflows/release.yml` | On macOS: `make check`, then GoReleaser builds linux/darwin (amd64, arm64) binaries and a macOS disk image per processor (`scripts/dmg`), fails if a binary's version is not the tag's (`scripts/versioncheck`), and publishes them with checksums and `scripts/install/install.sh` to GitHub Releases, and the `facman` cask to `stainedhead/homebrew-tap` when the `HOMEBREW_TAP_GITHUB_TOKEN` secret is set (`.goreleaser.yaml`) |
+| A release that fails, or by hand | `.github/workflows/release-retry.yml` | Re-runs a release that got no macOS runner, with growing waits (`scripts/releaseretry`); never one that failed on a runner |
 
 Rules:
 - **CI must be green.** Direct pushes to `main` are allowed, but a red `main` is fixed before any other work.
