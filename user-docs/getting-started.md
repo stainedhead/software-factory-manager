@@ -50,7 +50,7 @@ Naming the cask in full trusts only that item under Homebrew 6 tap trust; never 
 
 ### macOS disk image (DMG)
 
-Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.2.1 have only `.tar.gz` archives. Open the image, then in Terminal:
+Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.3.0 have only `.tar.gz` archives. Open the image, then in Terminal:
 
 ```sh
 sudo mkdir -p /usr/local/bin
