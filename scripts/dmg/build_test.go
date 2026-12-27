@@ -46,8 +46,9 @@ func TestBuild(t *testing.T) {
 		wantErr   string // empty: success expected
 		wantLog   string // a line hdiutil must have been called with
 	}{
-		{name: "apple silicon", args: []string{"darwin", "arm64"}, machine: "arm64", lipo: "arm64", wantImage: "facman-macos-apple-silicon.dmg", wantLog: "-volname facman "},
+		{name: "apple silicon", args: []string{"darwin", "arm64"}, machine: "arm64", lipo: "arm64", wantImage: "facman-macos-apple-silicon.dmg", wantLog: "-volname facman-1.4.1 "},
 		{name: "intel, cross-built", args: []string{"darwin", "amd64"}, machine: "arm64", lipo: "x86_64", binary: "exit 1", wantImage: "facman-macos-intel.dmg", wantLog: "detach"},
+		{name: "older binary", args: []string{"darwin", "arm64"}, machine: "arm64", lipo: "arm64", binary: "echo 'facman 1.4.0 (test)'", wantErr: "want version 1.4.1"},
 		{name: "linux is ignored", args: []string{"linux", "amd64"}},
 		{name: "create is retried", args: []string{"darwin", "arm64"}, machine: "arm64", lipo: "arm64", env: []string{"FAKE_CREATE_FAILS=1"}, wantImage: "facman-macos-apple-silicon.dmg"},
 		{name: "create keeps failing", args: []string{"darwin", "arm64"}, env: []string{"FAKE_CREATE_FAILS=3"}, wantErr: "hdiutil create failed"},
@@ -72,12 +73,16 @@ func TestBuild(t *testing.T) {
 			writeExec(t, filepath.Join(fakes, "sleep"), "#!/bin/sh\n")
 			binary, log := filepath.Join(dir, "facman"), filepath.Join(dir, "log")
 			if !tt.noBinary {
-				writeExec(t, binary, "#!/bin/sh\n"+tt.binary+"\n")
+				body := tt.binary
+				if body == "" {
+					body = "echo 'facman 1.4.1 (test)'"
+				}
+				writeExec(t, binary, "#!/bin/sh\n"+body+"\n")
 			}
 
 			args := []string{"build.sh"}
 			if tt.args != nil {
-				args = append(args, tt.args[0], tt.args[1], binary, out)
+				args = append(args, tt.args[0], tt.args[1], binary, out, "1.4.1")
 			}
 			cmd := exec.Command("bash", args...) //nolint:gosec // fixed script, test-controlled arguments
 			cmd.Env = append(os.Environ(), "PATH="+fakes+":"+os.Getenv("PATH"), "FAKE_LOG="+log)
@@ -108,6 +113,14 @@ func TestBuild(t *testing.T) {
 			}
 			if !strings.Contains(string(calls), tt.wantLog) {
 				t.Errorf("hdiutil calls %q do not contain %q", calls, tt.wantLog)
+			}
+			// The fake image is a tar, so the install steps inside it can be read back.
+			steps, err := exec.Command("tar", "-xOf", filepath.Join(out, tt.wantImage), "./INSTALL.txt").Output() //nolint:gosec // path under t.TempDir
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(steps), "cp /Volumes/facman-1.4.1/facman ") || strings.Contains(string(steps), "@VERSION@") {
+				t.Errorf("INSTALL.txt does not name the image's own volume:\n%s", steps)
 			}
 		})
 	}

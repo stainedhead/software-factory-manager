@@ -11,10 +11,13 @@ builds:
     ldflags:
       - -s -w -X main.version={{ .Version }}
     hooks:
-      # Package each darwin binary as a disk image in dist/dmg (does nothing for linux).
-      # It needs hdiutil, so releases run on macOS.
       post:
-        - cmd: ./scripts/dmg/build.sh {{ .Os }} {{ .Arch }} "{{ .Path }}" dist/dmg
+        # Fail before publishing if a binary's stamped version is not the tag's.
+        - cmd: ./scripts/versioncheck/check.sh "{{ .Path }}" {{ .Version }}
+          output: true
+        # Package each darwin binary as a disk image in dist/dmg (does nothing for linux).
+        # It needs hdiutil, so releases run on macOS.
+        - cmd: ./scripts/dmg/build.sh {{ .Os }} {{ .Arch }} "{{ .Path }}" dist/dmg {{ .Version }}
           output: true
 
 archives:

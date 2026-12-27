@@ -50,14 +50,23 @@ Naming the cask in full trusts only that item under Homebrew 6 tap trust; never 
 
 ### macOS disk image (DMG)
 
-Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Disk images ship from v1.4.0 on; earlier releases have only `.tar.gz` archives. Open the image, then in Terminal:
+Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Disk images ship from v1.4.0 on; earlier releases have only `.tar.gz` archives. Open the image. Each image opens as its own volume, `/Volumes/facman-X.Y.Z` (v1.4.0 and v1.4.1 images open as `/Volumes/facman`, so eject one before opening the other, and use that path). Then in Terminal:
 
 ```sh
 sudo mkdir -p /usr/local/bin
-sudo cp /Volumes/facman/facman /usr/local/bin/facman
+sudo cp /Volumes/facman-*/facman /usr/local/bin/facman
 sudo xattr -d com.apple.quarantine /usr/local/bin/facman   # not signed by Apple yet; "No such xattr" is fine
-facman --version
+facman --version                                           # should be the release you downloaded
+hdiutil detach /Volumes/facman-*                           # eject the disk image
 ```
+
+If the version is not the one you downloaded:
+
+| Cause | Fix |
+|---|---|
+| Images of two releases are open; `cp` says the target is not a directory | Eject the older one in Finder, then copy again. |
+| An older download was opened. Browsers name a second download `facman-macos-apple-silicon (1).dmg` | Open the newest file. The volume name shows its release. |
+| Another copy runs first, such as one from the install script in `~/.local/bin` | `which -a facman` lists every copy; delete the old one. |
 
 ### Download an archive by hand
 
