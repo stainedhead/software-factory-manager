@@ -1,6 +1,8 @@
-# Software Factory Installer: Design (v0.7 draft)
+# Software Factory Installer: Design (v0.8 draft)
 
-*Status: draft v0.7 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+*Status: draft v0.8 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+
+*v0.8 changes (J, 2026-12-27): the Hermes desktop app joins the catalog as a separate option, default off, for Apple silicon Macs. The Hermes CLI stays on by default on every platform (§2 row 1, §2a).*
 
 *v0.7 changes (J, 2026-12-27): OpenCode and OMP (oh-my-pi) join the catalog as optional agents, both default off (§2 rows 26 and 27). OMP is the first formula from a third-party tap. Install docs no longer name a release number, and `make doccheck` keeps it that way (§8).*
 
@@ -44,7 +46,7 @@ Researched 2026-11-14. "Cask" means a Homebrew cask (GUI app or prebuilt binary)
 
 | # | Requested | What it actually is (assumption flagged ⚠) | Recommended macOS source | Alternatives | Detection signals | Notes and risks |
 |---|---|---|---|---|---|---|
-| 1 | **hermes** | ⚠ **Hermes Agent** by Nous Research, an open-source agent CLI (`hermes`), plus an optional desktop app (`Hermes.app`) | **Formula** `hermes-agent` (homebrew-core; binaries `hermes`, `hermes-acp`, `hermes-agent`) | Vendor script `install.sh`; desktop DMG/ZIP (Apple Silicon only) | `hermes` on PATH, then resolve it: a `{brew_prefix}/Cellar/hermes-agent` path means brew, `~/.hermes/hermes-agent` plus `~/.local/bin/hermes` means script. Also `/Applications/Hermes.app`. | *Corrected 2026-11-14:* there **is** a core formula. The formula name is `hermes-agent`; bare `hermes` is not a formula. Bottles exist for Apple Silicon macOS and Linux x86_64/ARM64, but **not Intel Macs**, which would build from source (needs rust). It pulls a heavy dependency tree (python@3.14, node, ripgrep and others). On a brew install, upgrade with `brew upgrade` rather than `hermes update`, so the two update paths don't fight. Detection must tell a brew install from a script install and flag `duplicate` if both exist. |
+| 1 | **hermes** | ⚠ **Hermes Agent** by Nous Research, an open-source agent CLI (`hermes`), plus an optional desktop app (`Hermes Agent.app`, catalog ID `hermes-desktop`) that bundles its own agent, links its `hermes` into `~/.local/bin` when it starts, and shares the CLI's settings and sessions | **Formula** `hermes-agent` (homebrew-core; binaries `hermes`, `hermes-acp`, `hermes-agent`) | Vendor script `install.sh`; desktop app: **cask** `hermes-desktop` or DMG/ZIP (Apple silicon and macOS 13+ only) | `hermes` on PATH, then resolve it: a `{brew_prefix}/Cellar/hermes-agent` path means brew, `~/.hermes/hermes-agent` plus `~/.local/bin/hermes` means script. App: bundle `com.nousresearch.hermes-bundled`. | *v0.8 (J, 2026-12-27):* the app is a separate entry, **default off**; the CLI stays default on. The vendor builds no Intel Mac app, lists no Linux package yet (AppImages are built but unlisted), and [lists Homebrew installs of the CLI as unsupported](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/getting-started/platform-support.md). *Corrected 2026-11-14:* there **is** a core formula. The formula name is `hermes-agent`; bare `hermes` is not a formula. Bottles exist for Apple Silicon macOS and Linux x86_64/ARM64, but **not Intel Macs**, which would build from source (needs rust). It pulls a heavy dependency tree (python@3.14, node, ripgrep and others). On a brew install, upgrade with `brew upgrade` rather than `hermes update`, so the two update paths don't fight. Detection must tell a brew install from a script install and flag `duplicate` if both exist. |
 | 2 | **paperclip** | ⚠ **Paperclip** (paperclipai/paperclip), a self-hosted Node.js server and React UI for orchestrating teams of agents | **npm**: `npx paperclipai@<pin> onboard --yes`, or `npx paperclipai install` for the managed, updatable install | Docker image and Compose file in the repo | global `paperclipai`, `~/.paperclip/instances/default/`, port 3100 | **No Homebrew path** (re-checked 2026-11-14: no homebrew-core formula, no cask, no official tap; the official docs list only npx and Docker). The only desktop app is unofficial and community-maintained. It needs **Node ≥ 24.11** and pnpm (through corepack), so `node` becomes a dependency. It must **not run as root**, because embedded Postgres refuses to. Back up `~/.paperclip/.../secrets/master.key`, which encrypts every stored API key. It runs a server with embedded Postgres. **Decision (J, 2026-11-14): `facman` runs it as a managed service** (§6a). |
 | 3 | **orca** | ⚠ **Orca** by Stably AI, a desktop "agent development environment" that runs Claude Code, Codex and others in parallel worktrees, with a CLI | **Tap cask**: `brew install --cask stablyai/orca/orca` | DMG from orca.dev | `/Applications/Orca.app` (verify the bundle ID), `orca` CLI | **Trap:** bare `orca` in Homebrew is an **unrelated Plotly cask**. The manifest must use the full tap path. Using a third-party tap means `facman` must manage taps too. |
 | 4a | **Claude desktop** | Anthropic's Claude desktop app | **Cask** `claude` | DMG | `/Applications/Claude.app`, bundle `com.anthropic.claudefordesktop` | Updates itself (`auto_updates true`). Homebrew upgrades are a no-op unless forced. |
@@ -105,6 +107,7 @@ J's direction (2026-11-14) is to use Homebrew everywhere. Homebrew on Linux is T
 | oMLX | CLI cask | ✅ `omlx` (Apple silicon only) | ❌ | ❌ | Report it: it needs a Mac with Apple silicon |
 | Antigravity CLI (`agy`), replaces Gemini CLI | CLI cask | ✅ `antigravity-cli` | ✅ (x86_64, ARM64) | ✅ | — |
 | Hermes Agent | CLI formula | ✅ `hermes-agent` (Apple Silicon bottle; Intel builds from source) | ✅ `hermes-agent` (x86_64, ARM64) | ✅ same as Linux | — |
+| Hermes desktop app | GUI cask | ✅ `hermes-desktop` (Apple silicon only, macOS 13+) | ❌ no package listed yet | ⚠ install on **Windows host** (Windows 11 22H2+) | Linux: report it and point to the CLI |
 | OpenCode | CLI formula | ✅ `opencode` (Apple Silicon bottle; Intel builds from source) | ✅ `opencode` (x86_64, ARM64) | ✅ same as Linux | — |
 | OMP (oh-my-pi) | CLI tap formula | ✅ `can1357/tap/omp` | ✅ `can1357/tap/omp` (x86_64, ARM64) | ✅ same as Linux | — |
 | Paperclip | npm | ✅ npm | ✅ npm | ✅ npm | Server only, no GUI. Reached from a browser on the Windows host through WSL localhost forwarding. |
@@ -519,6 +522,7 @@ packages:
   - t3-code: { optional: true }
   - paperclip
   - hermes-agent
+  - hermes-desktop: { optional: true }           # Apple silicon Macs only
 policy:
   allow_unverified_scripts: false
   allow_adopt: true
@@ -528,7 +532,7 @@ The catalog and profiles live in **one git repo** owned by the platform team. `f
 
 **`advisory` entries (v0.5).** An entry marked `advisory: true` may have only `report` or `host-report` install steps. When it is missing, the entries that require it are planned anyway, and the plan carries one `advisory-missing` warning naming them with the entry's hint. A non-advisory requirement that is unavailable still excludes its dependents. The native toolchain is the only advisory entry (§2b).
 
-**`arch` (v0.6).** An entry can list the CPUs its install steps work on, for example `arch: [arm64]`. On another CPU it is `unavailable-here` with the reason. `report` steps are not affected. oMLX is the only entry that uses it (§2c).
+**`arch` (v0.6).** An entry can list the CPUs its install steps work on, for example `arch: [arm64]`. On another CPU it is `unavailable-here` with the reason. `report` steps are not affected. oMLX (§2c) and the Hermes desktop app (§2 row 1) use it.
 
 ---
 
@@ -1099,7 +1103,7 @@ facman apply -cl configs/build-macos.facman.yaml --check   # fail the build if t
 
 ## Sources
 
-- Hermes Agent install: https://hermes-agent.nousresearch.com/docs/getting-started/installation · formula: https://formulae.brew.sh/formula/hermes-agent
+- Hermes Agent install: https://hermes-agent.nousresearch.com/docs/getting-started/installation · formula: https://formulae.brew.sh/formula/hermes-agent · app: https://hermesagent.com/desktop, cask `hermes-desktop` (Homebrew cask source)
 - Paperclip export/import: https://docs.paperclip.ing/guides/power/export-import · Hermes configuration: https://hermes-agent.nousresearch.com/docs/user-guide/configuration/ · Orca settings and CLI: https://orca.dev/docs/settings · https://orca.dev/docs/cli/reference
 - Paperclip: https://paperclip.ing/llms.txt · https://docs.paperclip.ing/guides/getting-started/installation · https://github.com/paperclipai/paperclip
 - Homebrew on Linux and WSL: https://docs.brew.sh/Support-Tiers · https://brew.sh/2026/06/11/homebrew-6.0.0/ · per-cask platform tables on formulae.brew.sh

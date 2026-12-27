@@ -27,6 +27,7 @@ packages:
   - t3-code: { optional: true }
   - paperclip
   - hermes-agent
+  - hermes-desktop: { optional: true }
 policy:
   allow_unverified_scripts: false
   allow_adopt: true

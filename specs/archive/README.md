@@ -4,6 +4,7 @@ Completed feature specs, moved here by `/archive-spec` once their `status.md` sh
 
 | Spec | Scope | Archived |
 |---|---|---|
+| [261227-hermes-desktop/](261227-hermes-desktop/README.md) | Hermes desktop app as a default-off option next to the CLI | 2026-12-27, 100% complete |
 | [261227-optional-agents/](261227-optional-agents/README.md) | OpenCode and OMP (oh-my-pi) as default-off agents | 2026-12-27, 100% complete |
 | [261227-local-llm-hosts/](261227-local-llm-hosts/README.md) | Ollama and oMLX as default-off local LLM hosts, below the container runtime on the Plan screen | 2026-12-27, 100% complete |
 | [261214-development-languages/](261214-development-languages/README.md) | Development languages, with build tools, linters and formatters, in the built-in catalog | 2026-12-27, 100% complete |

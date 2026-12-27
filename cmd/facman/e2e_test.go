@@ -868,3 +868,40 @@ func TestPlanOptionalAgents(t *testing.T) {
 		})
 	}
 }
+
+// Hermes (design §2 row 1): the CLI is on by default everywhere, and the
+// desktop app is a separate option that only Apple silicon Macs can install.
+func TestPlanHermes(t *testing.T) {
+	const cli, app = "brew install hermes-agent", "brew install --cask hermes-desktop"
+	tests := []struct {
+		name string
+		m    machine
+		with []string
+		want []string
+		// out is text the plain plan must show.
+		out string
+	}{
+		{"CLI only by default", machine{}, nil, []string{cli}, cli},
+		{"both on Apple silicon", machine{}, []string{"--with", "hermes-desktop"}, []string{cli, app}, app},
+		{"app is not planned on Linux", machine{goos: "linux"}, []string{"--with", "hermes-desktop"}, []string{cli}, "hermes-desktop"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, tt.m)
+			f.want(0, f.run(append([]string{"plan", "--json", "--profile", "agentic-factory"}, tt.with...)...))
+			var got []string
+			for _, a := range actions(f.doc()) {
+				if id := a["package_id"]; id == "hermes-agent" || id == "hermes-desktop" {
+					got = append(got, argv(a, 0))
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("commands = %q, want %q", got, tt.want)
+			}
+			f.want(0, f.run(append([]string{"plan", "--profile", "agentic-factory"}, tt.with...)...))
+			if out := f.stdout.String() + f.stderr.String(); !strings.Contains(out, tt.out) {
+				t.Errorf("plan lacks %q:\n%s", tt.out, out)
+			}
+		})
+	}
+}

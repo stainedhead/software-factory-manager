@@ -232,11 +232,12 @@ Install sources are Homebrew formulae and casks on both macOS and Linux unless n
 | GitHub Copilot CLI | `copilot-cli` | Cask `copilot-cli` | On |
 | OpenAI Codex CLI | `codex` | Cask `codex` | On |
 | Google Antigravity CLI (`agy`) | `antigravity-cli` | Cask `antigravity-cli` | On |
-| Hermes Agent (Nous Research) | `hermes-agent` | Formula `hermes-agent`; brings Python 3.14 | On |
+| Hermes Agent CLI (Nous Research) | `hermes-agent` | Formula `hermes-agent`; brings Python 3.14 | On |
 | Orca agent IDE (Stably AI) | `orca` | Tap cask `stablyai/orca/orca`, trusted per item; macOS | On |
 | Paperclip agent orchestration server | `paperclip` | npm `paperclipai`, run as a user service; needs the npm backend (Increment 2) | On |
 | GitHub Copilot app | `github-copilot-app` | Cask `github-copilot-app` | Off |
 | T3 Code (beta) | `t3-code` | Cask `t3-code` | Off |
+| Hermes desktop app (Nous Research) | `hermes-desktop` | Cask `hermes-desktop`; Apple silicon Macs with macOS 13+ only (host install hint on WSL) | Off |
 | OpenCode | `opencode` | Formula `opencode` | Off |
 | OMP (oh-my-pi) | `omp` | Tap formula `can1357/tap/omp`, trusted per item | Off |
 

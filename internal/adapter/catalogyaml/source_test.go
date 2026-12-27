@@ -45,7 +45,7 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 	fr040 := []string{"claude-code", "claude-desktop", "copilot-cli", "github-copilot-app", "antigravity-cli", "codex",
 		"hermes-agent", "orca", "t3-code", "paperclip", "git", "gh", "tmux", "visual-studio-code", "iterm2", "sqlite",
 		"node", "awscli", "uv", "jq", "ripgrep", "container-runtime", "session-manager-plugin", "gcloud-cli", "azure-cli"}
-	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli", "ollama", "omlx", "opencode", "omp"}
+	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli", "ollama", "omlx", "opencode", "omp", "hermes-desktop"}
 	all := append(append(append([]string{}, fr040...), extras...), languageEntries...)
 	for _, id := range all {
 		entry(t, c, id)
@@ -82,6 +82,15 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 	}
 	if h := entry(t, c, "hermes-agent").Install[platform.Darwin][0]; h.ID != "hermes-agent" {
 		t.Errorf("hermes step = %+v", h)
+	}
+	// The desktop app links its own CLI into ~/.local/bin when it starts.
+	linked := "/Applications/Hermes Agent.app/Contents/Resources/agent-payload/bin/hermes"
+	if got := catalog.ProvenanceOf(entry(t, c, "hermes-agent"), linked, catalog.Locations{BrewPrefix: "/opt/homebrew", Home: "/Users/j"}); got != catalog.ProvAppBundle {
+		t.Errorf("provenance of the desktop app's hermes = %q, want %q", got, catalog.ProvAppBundle)
+	}
+	if h := entry(t, c, "hermes-desktop"); h.Install[platform.Darwin][0].ID != "hermes-desktop" || h.Install[platform.Darwin][0].Backend != catalog.BackendBrewCask ||
+		!slices.Contains(h.Detect.BundleIDs, "com.nousresearch.hermes-bundled") || h.VersionPolicy != catalog.PolicyDelegate {
+		t.Errorf("hermes-desktop = %+v", h)
 	}
 	if got := entry(t, c, "iterm2").Platforms; !slices.Equal(got, []platform.Key{platform.Darwin}) {
 		t.Errorf("iterm2 platforms = %v", got)
@@ -170,6 +179,15 @@ func TestEmbeddedAvailability(t *testing.T) {
 		{"omp", darwin, true, true, ""},
 		{"omp", headless, true, true, ""},
 		{"omp", wsl, true, true, ""},
+		{"hermes-desktop", platform.Platform{OS: "darwin", Arch: "arm64", Display: true}, true, true, ""},
+		{"hermes-desktop", platform.Platform{OS: "darwin", Arch: "amd64", Display: true}, true, false, "Apple silicon"},
+		{"hermes-desktop", linux, true, false, "not installable through Homebrew"},
+		{"hermes-desktop", headless, true, false, "no display"},
+		{"hermes-desktop", wsl, true, false, "Windows host"},
+		{"hermes-agent", platform.Platform{OS: "darwin", Arch: "arm64", Display: true}, true, true, ""},
+		{"hermes-agent", platform.Platform{OS: "darwin", Arch: "amd64", Display: true}, true, true, ""},
+		{"hermes-agent", headless, true, true, ""},
+		{"hermes-agent", wsl, true, true, ""},
 		{"paperclip", darwin, true, false, "needs the npm backend (Increment 2)"},
 		{"iterm2", linux, false, false, ""},
 		{"claude-desktop", linux, true, false, "not installable through Homebrew"},
@@ -229,7 +247,7 @@ func TestEmbeddedProfiles(t *testing.T) {
 			t.Errorf("%s should be on by default: %+v", id, it)
 		}
 	}
-	optional := []string{"github-copilot-app", "container-runtime", "opencode", "omp", "ollama", "omlx", "session-manager-plugin", "gcloud-cli", "azure-cli", "t3-code"}
+	optional := []string{"github-copilot-app", "hermes-desktop", "container-runtime", "opencode", "omp", "ollama", "omlx", "session-manager-plugin", "gcloud-cli", "azure-cli", "t3-code"}
 	for _, id := range optional {
 		if it, ok := d.Item(id); !ok || it.Required || it.Selected {
 			t.Errorf("%s should be optional and off: %+v", id, it)

@@ -63,7 +63,7 @@ No value may contain a control character (escape, newline, tab and the like).
 
 ### `arch`
 
-`arch` lists the CPUs (`arm64`, `amd64`) an entry's install steps work on. On any other CPU the entry is `unavailable-here` with a reason such as "needs Apple silicon (arm64); this machine is amd64". A `report` or `host-report` step keeps its own hint on every CPU. An unknown value, or `arch` on a choice group, is exit 3. The built-in `omlx` uses it.
+`arch` lists the CPUs (`arm64`, `amd64`) an entry's install steps work on. On any other CPU the entry is `unavailable-here` with a reason such as "needs Apple silicon (arm64); this machine is amd64". A `report` or `host-report` step keeps its own hint on every CPU. An unknown value, or `arch` on a choice group, is exit 3. The built-in `omlx` and `hermes-desktop` use it.
 
 ### `advisory`
 

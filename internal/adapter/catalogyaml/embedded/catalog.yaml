@@ -207,6 +207,7 @@ packages:
       provenance:
         brew: "{brew_prefix}/Cellar/hermes-agent/**"
         script: "~/.hermes/hermes-agent/**"
+        app-bundle: "/Applications/Hermes Agent.app/**"   # the desktop app links its own hermes into ~/.local/bin
     install:
       darwin:
         - backend: brew-formula
@@ -216,6 +217,25 @@ packages:
           id: hermes-agent
     version_policy: track          # brew upgrade, not `hermes update`
     requires: [python]             # Hermes runs on Python: pulls Python (with uv and ruff) even though Python is default-off
+
+  hermes-desktop:
+    display: Hermes (desktop app, Nous Research)
+    category: agent-app
+    kind: gui
+    arch: [arm64]                  # the vendor builds no Intel Mac app
+    detect:
+      bundle_ids: [com.nousresearch.hermes-bundled, com.nousresearch.hermes]   # packaged app, then the older self-built one (unverified)
+    install:
+      darwin:
+        - backend: brew-cask
+          id: hermes-desktop       # "Hermes Agent.app" with its own agent; macOS 13+
+      linux:
+        - backend: report
+          hint: "Nous Research lists no Linux package yet; use hermes-agent (the CLI)"
+      wsl:
+        - backend: host-report
+          hint: "Install on the Windows host (Windows 11 22H2 or later): https://hermesagent.com/desktop"
+    version_policy: delegate       # updates itself
 
   orca:
     display: Orca (agent IDE, Stably AI)

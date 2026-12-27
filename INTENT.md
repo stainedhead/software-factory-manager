@@ -29,7 +29,7 @@ Lab machines arrive in every state. Some tools are installed through Homebrew, s
 
 | Group | Packages |
 |---|---|
-| Agents and agent UIs | Claude Code (`claude-code`), Claude desktop, GitHub Copilot CLI, GitHub Copilot app, Codex CLI, Antigravity CLI (`agy`, replaces Gemini CLI), OpenCode and OMP (oh-my-pi; both default off), Hermes Agent (`hermes-agent`), Orca (`stablyai/orca/orca`), T3 Code, Paperclip (npm, run as a managed service) |
+| Agents and agent UIs | Claude Code (`claude-code`), Claude desktop, GitHub Copilot CLI, GitHub Copilot app, Codex CLI, Antigravity CLI (`agy`, replaces Gemini CLI), OpenCode and OMP (oh-my-pi; both default off), Hermes Agent (`hermes-agent`), Hermes desktop app (`hermes-desktop`, Apple silicon only, default off), Orca (`stablyai/orca/orca`), T3 Code, Paperclip (npm, run as a managed service) |
 | Developer basics | git, GitHub CLI (`gh`), tmux, VS Code, iTerm2, sqlite, Node.js (`node@24`), uv, jq, ripgrep |
 | Cloud | AWS CLI v2; optional: AWS Session Manager plugin, Google Cloud CLI, Azure CLI |
 | Optional runtime | One container runtime from a choice group: Docker Desktop, OrbStack, or Colima. Default off. |
