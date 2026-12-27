@@ -15,7 +15,7 @@ import (
 // package IDs, brew and npm IDs, taps, detect commands and the version probe
 // program, and control characters in every displayed text (FR-001a); apiVersion, duplicate IDs,
 // missing or unknown kind, unknown backends, trust other than "item", unknown
-// platform keys, unknown requires, requires cycles, unknown or nested choice
+// platform keys and architectures, unknown requires, requires cycles, unknown or nested choice
 // members, unknown profile packages and includes, and include cycles.
 func (c Catalog) Validate() error {
 	var problems []string
@@ -81,6 +81,9 @@ func (c Catalog) entryProblems(e Entry, ids map[string]bool) []string {
 			problems = append(problems, keyProblems("packages."+e.ID+".choice."+m.ID+".platforms", m.Platforms)...)
 			problems = append(problems, keyProblems("packages."+e.ID+".choice."+m.ID+".host_on", m.HostOn)...)
 		}
+		if len(e.Arch) > 0 {
+			add("arch is not allowed on a choice group (set it on the members)")
+		}
 	} else {
 		switch e.Kind {
 		case KindCLI, KindGUI:
@@ -91,6 +94,11 @@ func (c Catalog) entryProblems(e Entry, ids map[string]bool) []string {
 		}
 	}
 	problems = append(problems, keyProblems("packages."+e.ID+".platforms", e.Platforms)...)
+	for _, a := range e.Arch {
+		if a != platform.ArchARM64 && a != platform.ArchAMD64 {
+			add("unknown arch %q (want %s or %s)", a, platform.ArchARM64, platform.ArchAMD64)
+		}
+	}
 	for _, k := range sortedInstallKeys(e) {
 		if !k.Valid() {
 			add("unknown install platform %q", k)

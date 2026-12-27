@@ -29,6 +29,14 @@ facman apply --profile agentic-factory --with colima      # container runtime: p
 
 `colima` brings its `docker` and `docker-compose` helpers with it, ordered first. `--with container-runtime` on its own is exit 3 and lists the members (`orbstack`, `colima`, `docker-desktop`). In the TUI, use `facman --with t3-code`, or tick the item on the Plan screen.
 
+The local LLM hosts are separate items, not a choice group, so you can add both on a Mac with Apple silicon:
+
+```sh
+facman plan --profile agentic-factory --with ollama --with omlx
+```
+
+See [Local LLM hosts](local-llm-hosts.md).
+
 ## Add a language
 
 The default profile already proposes Java, JavaScript, TypeScript 7, Go and Rust, each with its build tools and linters. Add others with `--with`; their companions come along:

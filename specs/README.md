@@ -9,6 +9,7 @@ Active feature specs live here; completed ones move to `specs/archive/` (via `/a
 | Spec | Scope | Status |
 |---|---|---|
 | [261214-development-languages/](261214-development-languages/README.md) | Development languages, with build tools, linters and formatters, in the built-in catalog | Implemented; archive after the pull request merges |
+| [261227-local-llm-hosts/](261227-local-llm-hosts/README.md) | Ollama and oMLX as default-off local LLM hosts, below the container runtime on the Plan screen | Implemented; archive after the pull request merges |
 
 Increment 1 and its review fixes are both complete and archived under [archive/](archive/README.md).
 

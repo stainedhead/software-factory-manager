@@ -33,6 +33,8 @@ func TestValidateProblems(t *testing.T) {
 		}, []string{`choice member "container-runtime" is itself a choice group`}},
 		{"missing kind", func(c *Catalog) { c.Entries[0].Kind = "" }, []string{"packages.git: missing kind"}},
 		{"unknown kind", func(c *Catalog) { c.Entries[0].Kind = "tui" }, []string{`packages.git: unknown kind "tui"`}},
+		{"unknown arch", func(c *Catalog) { c.Entries[0].Arch = []string{"m1"} }, []string{`unknown arch "m1" (want arm64 or amd64)`}},
+		{"arch on a choice group", func(c *Catalog) { c.Entries[10].Arch = []string{"arm64"} }, []string{"packages.container-runtime: arch is not allowed on a choice group"}},
 		{"choice unknown kind", func(c *Catalog) { c.Entries[10].Kind = "tui" }, []string{`packages.container-runtime: unknown kind "tui"`}},
 		{"unknown backend", func(c *Catalog) {
 			c.Entries[0].Install[platform.Darwin] = []InstallStep{{Backend: "apt", ID: "git"}}

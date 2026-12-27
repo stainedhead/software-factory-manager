@@ -16,6 +16,8 @@ packages:
   - jq
   - ripgrep
   - container-runtime: { optional: true }
+  - ollama: { optional: true }
+  - omlx: { optional: true }
   - session-manager-plugin: { optional: true }
   - gcloud-cli: { optional: true }
   - azure-cli: { optional: true }

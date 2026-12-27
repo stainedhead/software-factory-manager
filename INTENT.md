@@ -33,6 +33,7 @@ Lab machines arrive in every state. Some tools are installed through Homebrew, s
 | Developer basics | git, GitHub CLI (`gh`), tmux, VS Code, iTerm2, sqlite, Node.js (`node@24`), uv, jq, ripgrep |
 | Cloud | AWS CLI v2; optional: AWS Session Manager plugin, Google Cloud CLI, Azure CLI |
 | Optional runtime | One container runtime from a choice group: Docker Desktop, OrbStack, or Colima. Default off. |
+| Optional local LLM hosts | Ollama (macOS, Linux, WSL) and oMLX (Apple silicon only). Any or none. Default off. |
 
 Codex, uv, jq and ripgrep are on by default. Optional items are off by default.
 

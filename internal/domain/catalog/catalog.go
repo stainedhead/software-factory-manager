@@ -76,6 +76,10 @@ const (
 	ProvUnknown   Provenance = "unknown"
 )
 
+// CategoryLLMHost is the category of programs that serve language models on
+// this machine (Ollama, oMLX). The Plan screen shows them as one group.
+const CategoryLLMHost = "llm-host"
+
 // TrustItem is the only accepted value of InstallStep.Trust.
 const TrustItem = "item"
 
@@ -171,6 +175,10 @@ type Entry struct {
 	Kind Kind
 	// Platforms restricts the entry; empty means all.
 	Platforms []platform.Key
+	// Arch restricts the CPU ("arm64", "amd64"); empty means any. Unlike a
+	// platform the list excludes, a machine with another CPU still shows the
+	// entry, as unavailable here with the reason.
+	Arch []string
 	// Detect says how to find the package.
 	Detect DetectSpec
 	// Install maps platform keys to ordered backend options.

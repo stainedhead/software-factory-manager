@@ -6,6 +6,8 @@
 #   - install blocks per platform (darwin, linux, wsl); a missing block means
 #     "not offered here". wsl inherits linux for cli entries; gui entries
 #     without a wsl block are Windows-host items (winget hint from detect).
+#   - arch: [arm64] limits an entry to that CPU; other machines show it as
+#     unavailable here.
 #   - backends: brew-formula, brew-cask, npm (no adapter until Increment 2),
 #     report and host-report (never install; show the hint).
 #   - tap items use the full tap path as id, the tap, and trust: item.
@@ -522,6 +524,52 @@ packages:
       linux:
         - backend: brew-formula
           id: docker-compose
+
+  # --- Local LLM hosts (design §2c) ------------------------------------------
+  # Not a choice group: a machine may run both. The Plan screen shows category
+  # llm-host as its own group below the container runtime. facman installs the
+  # program only: it never starts a server or downloads a model. Cask facts
+  # checked against homebrew-cask on 2026-12-27.
+
+  ollama:
+    display: Ollama
+    category: llm-host
+    kind: cli
+    detect:
+      commands: [ollama]
+      bundle_ids: [com.electron.ollama]
+      version: { cmd: [ollama, --version], regex: 'version is (\S+)' }   # with the server stopped it prints "client version is"
+      provenance:
+        brew-cask: "{brew_prefix}/Caskroom/ollama*/**"
+        brew: "{brew_prefix}/Cellar/ollama/**"
+    install:
+      darwin:
+        - backend: brew-cask
+          id: ollama-app           # Ollama.app with the CLI; macOS 14+
+      linux:
+        - backend: brew-cask
+          id: ollama-binary        # upstream build with GPU support; the ollama formula is CPU-only on Linux
+
+  omlx:
+    display: oMLX (Apple silicon)
+    category: llm-host
+    kind: cli                      # a server with a CLI and a menu bar app; cli lets WSL inherit the linux step
+    arch: [arm64]                  # MLX runs on Apple silicon only
+    detect:
+      commands: [omlx]
+      bundle_ids: [app.omlx]
+      version: { cmd: [omlx, --version], regex: '(\d+\.\d+\.\d+\S*)' }
+      provenance:
+        brew-cask: "{brew_prefix}/Caskroom/omlx/**"
+        brew: "{brew_prefix}/Cellar/omlx/**"   # the vendor's own tap formula
+    install:
+      darwin:
+        - backend: brew-cask
+          id: omlx                 # oMLX.app with the omlx CLI; macOS 15+
+      linux:
+        - backend: report
+          hint: "oMLX runs only on Macs with Apple silicon; use ollama here"
+    version_policy: delegate       # updates itself
 
   session-manager-plugin:
     display: AWS Session Manager plugin

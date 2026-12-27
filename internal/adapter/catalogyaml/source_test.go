@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -44,7 +45,7 @@ func TestEmbeddedCatalogContents(t *testing.T) {
 	fr040 := []string{"claude-code", "claude-desktop", "copilot-cli", "github-copilot-app", "antigravity-cli", "codex",
 		"hermes-agent", "orca", "t3-code", "paperclip", "git", "gh", "tmux", "visual-studio-code", "iterm2", "sqlite",
 		"node", "awscli", "uv", "jq", "ripgrep", "container-runtime", "session-manager-plugin", "gcloud-cli", "azure-cli"}
-	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli"}
+	extras := []string{"orbstack", "colima", "docker-desktop", "docker", "docker-compose", "gemini-cli", "ollama", "omlx"}
 	all := append(append(append([]string{}, fr040...), extras...), languageEntries...)
 	for _, id := range all {
 		entry(t, c, id)
@@ -167,6 +168,15 @@ func TestEmbeddedAvailability(t *testing.T) {
 		{"docker-desktop", linux, false, false, ""},
 		{"docker-desktop", wsl, true, false, "Windows host"},
 		{"node", linux, true, true, ""},
+		{"ollama", darwin, true, true, ""},
+		{"ollama", linux, true, true, ""},
+		{"ollama", headless, true, true, ""},
+		{"ollama", wsl, true, true, ""},
+		{"omlx", platform.Platform{OS: "darwin", Arch: "arm64", Display: true}, true, true, ""},
+		{"omlx", platform.Platform{OS: "darwin", Arch: "amd64", Display: true}, true, false, "Apple silicon"},
+		{"omlx", linux, true, false, "not installable through Homebrew"},
+		{"omlx", headless, true, false, "not installable through Homebrew"},
+		{"omlx", wsl, true, false, "not installable through Homebrew"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.id+"/"+string(tt.p.Key()), func(t *testing.T) {
@@ -204,7 +214,7 @@ func TestEmbeddedProfiles(t *testing.T) {
 			t.Errorf("%s should be on by default: %+v", id, it)
 		}
 	}
-	optional := []string{"github-copilot-app", "container-runtime", "session-manager-plugin", "gcloud-cli", "azure-cli", "t3-code"}
+	optional := []string{"github-copilot-app", "container-runtime", "ollama", "omlx", "session-manager-plugin", "gcloud-cli", "azure-cli", "t3-code"}
 	for _, id := range optional {
 		if it, ok := d.Item(id); !ok || it.Required || it.Selected {
 			t.Errorf("%s should be optional and off: %+v", id, it)
@@ -454,5 +464,44 @@ func TestEmbeddedLanguages(t *testing.T) {
 	}
 	if _, ok := c.Entry("goose"); ok {
 		t.Error("goose is installed through mise, not a catalog entry")
+	}
+}
+
+// TestEmbeddedLLMHosts covers the local LLM hosts (design §2c).
+func TestEmbeddedLLMHosts(t *testing.T) {
+	c := loadEmbedded(t)
+	ollama, omlx := entry(t, c, "ollama"), entry(t, c, "omlx")
+	for _, e := range []catalog.Entry{ollama, omlx} {
+		if e.Category != catalog.CategoryLLMHost {
+			t.Errorf("%s category = %q, want %q", e.ID, e.Category, catalog.CategoryLLMHost)
+		}
+	}
+	for k, id := range map[platform.Key]string{platform.Darwin: "ollama-app", platform.Linux: "ollama-binary"} {
+		if s := ollama.Install[k]; len(s) != 1 || s[0].Backend != catalog.BackendBrewCask || s[0].ID != id {
+			t.Errorf("ollama %s = %+v, want cask %s", k, s, id)
+		}
+	}
+	if s := omlx.Install[platform.Darwin]; len(s) != 1 || s[0].Backend != catalog.BackendBrewCask || s[0].ID != "omlx" {
+		t.Errorf("omlx install = %+v", omlx.Install)
+	}
+	if !slices.Equal(omlx.Arch, []string{"arm64"}) {
+		t.Errorf("omlx arch = %v", omlx.Arch)
+	}
+	// Both can be picked together: they are not a choice group.
+	d, err := catalog.Resolve(c, []string{"agentic-factory"}, []string{"ollama", "omlx"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"ollama", "omlx"} {
+		if it, _ := d.Item(id); !it.Selected {
+			t.Errorf("--with %s did not select it", id)
+		}
+	}
+	// The probe must read the version with the server stopped or running.
+	re := regexp.MustCompile(ollama.Detect.Version.Regex)
+	for _, out := range []string{"ollama version is 0.40.26\n", "Warning: could not connect to a running Ollama instance\nWarning: client version is 0.40.26\n"} {
+		if m := re.FindStringSubmatch(out); len(m) != 2 || m[1] != "0.40.26" {
+			t.Errorf("version of %q = %v", out, m)
+		}
 	}
 }

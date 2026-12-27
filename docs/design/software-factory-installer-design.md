@@ -1,6 +1,8 @@
-# Software Factory Installer: Design (v0.5 draft)
+# Software Factory Installer: Design (v0.6 draft)
 
-*Status: draft v0.5 for review by J · 2026-12-14 · Binary name: `facman` (J, 2026-11-14)*
+*Status: draft v0.6 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+
+*v0.6 changes (J, 2026-12-27): Ollama and oMLX join the catalog as local LLM hosts, both default off, in their own Plan group directly below the container runtime (§2c, §7). A new `arch` entry field limits an entry to a CPU (§5).*
 
 *v0.5 addition (J, 2026-12-14): releases install through a checksum-verified curl script and a Homebrew tap cask (`stainedhead/tap/facman`) until signing and notarization exist (§8 Distribution, §13 Option 4).*
 
@@ -65,6 +67,8 @@ Researched 2026-11-14. "Cask" means a Homebrew cask (GUI app or prebuilt binary)
 | 21 | **AWS Session Manager plugin** *(added, optional)* | `session-manager-plugin` for `aws ssm start-session` | **Cask** `session-manager-plugin` | AWS's `.deb`/`.rpm` on Linux | `session-manager-plugin` on PATH | **macOS-only cask.** Linux and WSL are report-only, with a link to AWS's package. Useful for remote access to EC2 without SSH. **Default off.** Requires `awscli`. |
 | 22 | **Google Cloud CLI** *(added, optional)* | `gcloud` | **Cask** `gcloud-cli` (formerly `google-cloud-sdk`) | Google's install script | `gcloud` on PATH | macOS and Linux (x86_64, ARM64). Pulls in `python@3.14`. **Default off.** |
 | 23 | **Azure CLI** *(added, optional)* | `az` | **Formula** `azure-cli` | Microsoft's script or apt repo | `az` on PATH | All platforms. Large Python dependency tree. **Default off.** |
+| 24 | **Ollama** *(added by J, 2026-12-27, optional)* | Local LLM host with a CLI and an HTTP API (port 11434) | **Cask** `ollama-app` on macOS, `ollama-binary` on Linux | Formula `ollama`; vendor script on Linux | `ollama` on PATH; bundle `com.electron.ollama` | Details in §2c. **Default off.** |
+| 25 | **oMLX** *(added by J, 2026-12-27, optional)* | Local LLM host built on Apple's MLX, with a menu bar app, the `omlx` CLI and an OpenAI-compatible API (port 8000) | **Cask** `omlx` | The vendor's tap `jundot/omlx`; DMG from GitHub Releases | `omlx` on PATH; bundle `app.omlx` | **Apple silicon and macOS 15+ only.** Details in §2c. **Default off.** |
 
 ### Implicit dependencies the manifest must model
 
@@ -93,6 +97,8 @@ J's direction (2026-11-14) is to use Homebrew everywhere. Homebrew on Linux is T
 | Codex CLI, Google Cloud CLI | CLI cask | ✅ `codex`, `gcloud-cli` | ✅ (x86_64, ARM64) | ✅ same as Linux | — |
 | AWS Session Manager plugin | CLI cask | ✅ `session-manager-plugin` | ❌ macOS-only cask | ❌ | Report it, with a link to AWS's .deb/.rpm |
 | Container runtime (choice) | GUI cask or formulae | ✅ Docker Desktop, OrbStack or Colima | ⚠ Colima or distro Docker Engine | ⚠ Docker Desktop on the **Windows host** | WSL: host-report. Linux: Colima through brew, or report the distro engine. |
+| Ollama | CLI cask | ✅ `ollama-app` | ✅ `ollama-binary` (x86_64, ARM64) | ✅ same as Linux | — |
+| oMLX | CLI cask | ✅ `omlx` (Apple silicon only) | ❌ | ❌ | Report it: it needs a Mac with Apple silicon |
 | Antigravity CLI (`agy`), replaces Gemini CLI | CLI cask | ✅ `antigravity-cli` | ✅ (x86_64, ARM64) | ✅ | — |
 | Hermes Agent | CLI formula | ✅ `hermes-agent` (Apple Silicon bottle; Intel builds from source) | ✅ `hermes-agent` (x86_64, ARM64) | ✅ same as Linux | — |
 | Paperclip | npm | ✅ npm | ✅ npm | ✅ npm | Server only, no GUI. Reached from a browser on the Windows host through WSL localhost forwarding. |
@@ -157,6 +163,26 @@ Decisions and gotchas:
 - **Goose is not a catalog entry.** J installs it with mise. Add `mise` (`--with mise`) and pin Goose and other per-factory tool versions in the factory's `mise.toml`.
 - **Build tools and linters cannot be unticked one by one.** They are hard `requires` of their language. Untick the language instead. A softer "companion" relation (on by default, untickable) is a possible later change (Q15).
 - **npm-only tools wait for Increment 2.** Every entry above has a Homebrew path today, so nothing in this section depends on the npm backend.
+
+---
+
+## 2c. Local LLM hosts (J, 2026-12-27)
+
+J asked for Ollama and oMLX as local LLM hosts, both default off, presented just below the container hosting options. Cask facts were checked against homebrew-cask and homebrew-core on 2026-12-27.
+
+| Host | Catalog ID | macOS | Linux and WSL | Default |
+|---|---|---|---|---|
+| Ollama | `ollama` | Cask `ollama-app` 0.40.26 (macOS 14+) | Cask `ollama-binary` 0.40.26 (x86_64, ARM64) | Off |
+| oMLX | `omlx` | Cask `omlx` 0.8.9 (macOS 15+, Apple silicon) | Not available (report) | Off |
+
+Decisions and gotchas:
+
+- **Two entries, not a choice group.** A Mac can run both, on different ports, so neither rules out the other. Each is an ordinary optional entry in `agentic-factory`, ticked on its own or named with `--with`.
+- **Their own Plan group.** Entries with category `llm-host` are listed under "local LLM hosts", directly below the container runtime, whatever their ownership state. The group stays in one place when a host is already installed or unavailable.
+- **`ollama` is a different cask per platform.** Homebrew's `ollama` formula has no bottle for Intel Macs, and its Linux build supports only the CPU; the formula itself points to the `ollama-binary` cask for GPU support. A copy installed through the formula or the vendor script is still detected, as `foreign`.
+- **oMLX needs Apple silicon.** The entry has `arch: [arm64]`, so an Intel Mac shows it as `unavailable-here` with the reason. Linux and WSL get a `report` step that says the same.
+- **macOS minimums are Homebrew's to enforce.** `facman` does not detect the macOS version. On an older one, `brew install` refuses the cask and the run records the failure.
+- **Install only.** `facman` starts no server, adds no login item and downloads no model. Both hosts listen on localhost by default, which keeps the safest choice the default. Running a host as a managed service, as Paperclip does (§6a), is possible later work.
 
 ---
 
@@ -476,6 +502,8 @@ packages:
   - jq
   - ripgrep
   - container-runtime: { optional: true }        # choice group, default off
+  - ollama: { optional: true }                   # local LLM hosts (§2c), default off
+  - omlx: { optional: true }
   - session-manager-plugin: { optional: true }
   - gcloud-cli: { optional: true }
   - azure-cli: { optional: true }
@@ -491,6 +519,8 @@ policy:
 The catalog and profiles live in **one git repo** owned by the platform team. `facman` pulls a tagged release of that repo, verifying the signed tag or a checksum, so lab changes go through pull request review. That is also the natural teaching artifact for agentic practice.
 
 **`advisory` entries (v0.5).** An entry marked `advisory: true` may have only `report` or `host-report` install steps. When it is missing, the entries that require it are planned anyway, and the plan carries one `advisory-missing` warning naming them with the entry's hint. A non-advisory requirement that is unavailable still excludes its dependents. The native toolchain is the only advisory entry (§2b).
+
+**`arch` (v0.6).** An entry can list the CPUs its install steps work on, for example `arch: [arm64]`. On another CPU it is `unavailable-here` with the reason. `report` steps are not affected. oMLX is the only entry that uses it (§2c).
 
 ---
 
@@ -606,7 +636,7 @@ This replaces the vague "post-install hooks" item in the phase plan.
                       └────────────────────────────────────────────────┘                          └───────────────┘
 ```
 
-- **Plan** is a table grouped by state. Missing required packages are pre-checked, optional ones are not, and foreign ones cannot be selected for install (only for **[a]dopt**). Keys: `space` toggles, `a` adopts, `i` shows info (source, why it is needed, which profile asked for it), `/` filters.
+- **Plan** is a table: choice groups first, then the local LLM hosts (§2c), then everything else grouped by state. Missing required packages are pre-checked, optional ones are not, and foreign ones cannot be selected for install (only for **[a]dopt**). Keys: `space` toggles, `a` adopts, `i` shows info (source, why it is needed, which profile asked for it), `/` filters.
 - **`--no-paperclip` / `-nop`** hides Paperclip from Plan for the run (§7a).
 - **Review** is the consent gate. It shows every command, whether it needs sudo, whether a script is unverified, and dependency order. Consent is recorded in `operations.consent_by` with the OS user and timestamp.
 - **Manage** is a second tab for `managed` and `adopted` items only: upgrade, uninstall, reinstall, forget. Foreign items never appear here.
@@ -1066,6 +1096,8 @@ facman apply -cl configs/build-macos.facman.yaml --check   # fail the build if t
 - Paperclip: https://paperclip.ing/llms.txt · https://docs.paperclip.ing/guides/getting-started/installation · https://github.com/paperclipai/paperclip
 - Homebrew on Linux and WSL: https://docs.brew.sh/Support-Tiers · https://brew.sh/2026/06/11/homebrew-6.0.0/ · per-cask platform tables on formulae.brew.sh
 - Orca: https://github.com/stablyai/orca
+- Ollama: https://github.com/ollama/ollama · casks `ollama-app`, `ollama-binary` and formula `ollama` (Homebrew sources)
+- oMLX: https://github.com/jundot/omlx · cask `omlx` (Homebrew cask source)
 - T3 Code cask: https://formulae.brew.sh/cask/t3-code
 - Claude Code setup: https://code.claude.com/docs/en/setup · Claude cask: `claude` (Homebrew cask source)
 - Copilot CLI install: https://docs.github.com/en/copilot/how-tos/copilot-cli/install-copilot-cli · https://formulae.brew.sh/cask/copilot-cli

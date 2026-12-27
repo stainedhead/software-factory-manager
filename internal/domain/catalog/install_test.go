@@ -45,6 +45,9 @@ func TestSelectInstall(t *testing.T) {
 		platform.Linux: {{Backend: "native-pkg", ID: "x"}},
 	}}
 	noBlocks := Entry{ID: "nothing", Kind: KindCLI}
+	appleOnly := Entry{ID: "omlx", Kind: KindCLI, Arch: []string{"arm64"}, Install: map[platform.Key][]InstallStep{
+		platform.Darwin: {cask("omlx")}, platform.Linux: {{Backend: BackendReport, Hint: "Apple silicon Macs only"}}}}
+	x86Only := Entry{ID: "x86", Kind: KindCLI, Arch: []string{"amd64"}, Install: map[platform.Key][]InstallStep{platform.Linux: {cask("x86")}}}
 	group := Entry{ID: "container-runtime", Choice: []ChoiceMember{{ID: "colima"}}}
 
 	tests := []struct {
@@ -74,6 +77,11 @@ func TestSelectInstall(t *testing.T) {
 		{"report backend wins before display check", vscode, headless, true, false, "", "", ""},
 		{"unknown future backend", futureBackend, linux, true, false, "", "native-pkg backend, which this version does not provide", ""},
 		{"no install block not offered", noBlocks, darwin, false, false, "", "", ""},
+		{"arch matches", appleOnly, platform.Platform{OS: "darwin", Arch: "arm64", Display: true}, true, true, "omlx", "", ""},
+		{"arch differs on macOS", appleOnly, platform.Platform{OS: "darwin", Arch: "amd64", Display: true}, true, false, "", "needs Apple silicon (arm64); this machine is amd64", ""},
+		{"arch unknown is not a match", appleOnly, darwin, true, false, "", "this machine is unknown", ""},
+		{"report step beats arch", appleOnly, platform.Platform{OS: "linux", Arch: "amd64"}, true, false, "", "not installable through Homebrew", "Apple silicon Macs only"},
+		{"arch differs on Linux", x86Only, platform.Platform{OS: "linux", Arch: "arm64"}, true, false, "", "needs amd64; this machine is arm64", ""},
 		{"choice group offered", group, linux, true, true, "", "", ""},
 	}
 	for _, tt := range tests {

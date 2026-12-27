@@ -62,7 +62,7 @@ Requirements: macOS, Linux or WSL 2 on amd64 or arm64, and a normal (non-root) u
 | Apple silicon (M1 or later) | [facman-macos-apple-silicon.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-apple-silicon.dmg) |
 | Intel | [facman-macos-intel.dmg](https://github.com/stainedhead/software-factory-manager/releases/latest/download/facman-macos-intel.dmg) |
 
-Disk images ship with every release after v1.2.1; v1.2.1 itself has only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
+Disk images ship with every release after v1.3.0; v1.3.0 and earlier have only the archives below. Not sure which Mac you have? Choose **About This Mac** in the Apple menu: it shows a **Chip** (Apple silicon) or a **Processor** (Intel).
 
 `facman` is a command-line tool, so there is no app to drag to Applications. Open the disk image, then install from Terminal:
 
@@ -175,7 +175,7 @@ Run `facman` with no arguments in a terminal. It walks through five screens:
 | **Run** | Runs the commands and shows progress. A step that needs `sudo` is handed the terminal so you type the password into it directly. |
 | **Summary** | Lists what was installed, which tools need a sign-in, and where the logs are. |
 
-![The facman Plan screen: a choose-one container runtime group, then absent packages ticked as required or needed by a language, or unticked as optional](docs/images/facman-plan.png)
+![The facman Plan screen: a choose-one container runtime group, the local LLM hosts, then absent packages ticked as required or needed by a language, or unticked as optional](docs/images/facman-plan.png)
 
 *The Plan screen: required packages start ticked, optional ones do not, and companions such as Maven and pnpm follow their language.*
 
@@ -307,6 +307,15 @@ Off by default. If any runtime is already present the group is satisfied, and `f
 | Colima, with the Docker CLI and Docker Compose | `colima` | Formulae `colima`, `docker`, `docker-compose` |
 | Docker Desktop | `docker-desktop` | Cask `docker-desktop` on macOS; on WSL, install on the Windows host |
 
+### Local LLM hosts (any, or none)
+
+Off by default, and shown directly below the container runtime on the Plan screen. You can pick both. `facman` installs the program only: it does not start a server or download a model. See [Local LLM hosts](user-docs/local-llm-hosts.md).
+
+| Tool | ID | Source |
+|---|---|---|
+| Ollama | `ollama` | Cask `ollama-app` on macOS 14+; cask `ollama-binary` on Linux and WSL |
+| oMLX | `omlx` | Cask `omlx`; Apple silicon Macs with macOS 15+ only |
+
 ### Using your own catalog
 
 The catalog is data, not code. Copy [the built-in catalog](internal/adapter/catalogyaml/embedded/) to a directory, edit it, and pass `--catalog <dir>` to any command or the TUI. Your catalog replaces the built-in one rather than merging with it, and it is validated strictly before anything runs. Review it like code: it decides which commands `facman` proposes. The format is in [Catalog format](docs/catalog-format.md), and the rules are in [Configuration: catalog directories](user-docs/configuration.md#catalog-directories).
@@ -321,6 +330,7 @@ The catalog is data, not code. Copy [the built-in catalog](internal/adapter/cata
 | [Usage examples](user-docs/usage-examples.md) | Scripting with `--json`, optional packages, custom catalogs, conflicts, the Homebrew bootstrap, Linux and WSL |
 | [Configuration](user-docs/configuration.md) | Every flag, environment variable, state path and exit code |
 | [Development languages](user-docs/development-languages.md) | The language entries, their companions and platform notes |
+| [Local LLM hosts](user-docs/local-llm-hosts.md) | Ollama and oMLX: what is installed where, and first steps |
 | [Field check](user-docs/field-check.md) | Verifying detection on real lab machines |
 | [Configuration lists](user-docs/configuration-list.md) | Unattended runs with `-cl` (Increment 3) |
 | [Templates and validation](user-docs/templates-and-validation.md) | Templates, schemas and `facman validate` (Increment 4) |

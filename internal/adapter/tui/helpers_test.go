@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -268,4 +269,58 @@ type failingBoot struct{}
 
 func (failingBoot) Check(context.Context) (platform.BootstrapReport, error) {
 	return platform.BootstrapReport{}, errors.New("probe failed")
+}
+
+// TestLLMHostGroup checks that the local LLM hosts sit in their own group
+// directly below the container runtime, whatever their state.
+func TestLLMHostGroup(t *testing.T) {
+	cat := fixtureCatalog()
+	d, err := catalog.ResolveSelection(cat, catalog.Selection{Profiles: []string{"agentic-factory"}, With: []string{"ollama"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unavailable := ownership.PackageStatus{PackageID: "omlx", State: ownership.StateUnavailableHere, Offered: true, UnavailableReason: "needs Apple silicon (arm64); this machine is amd64"}
+	tests := []struct {
+		name string
+		omlx ownership.PackageStatus
+		want []string
+	}{
+		{"absent", ownership.PackageStatus{PackageID: "omlx", State: ownership.StateAbsent, Offered: true}, []string{"ollama", "omlx"}},
+		{"unavailable stays in the group", unavailable, []string{"ollama", "omlx"}},
+		{"present stays in the group", foundAt("omlx", ownership.StateForeign, catalog.ProvAppBundle, "/Applications/oMLX.app"), []string{"ollama", "omlx"}},
+		{"not offered is hidden", ownership.PackageStatus{PackageID: "omlx", State: ownership.StateAbsent}, []string{"ollama"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			sts := fixtureScan(cat).StatusMap()
+			sts["omlx"] = tc.omlx
+			rows := buildRows(cat, d, sts)
+			at := slices.IndexFunc(rows, func(r row) bool { return r.kind == rowHeader && r.text == llmHostTitle })
+			if at < 1 || rows[at-1].group != "container-runtime" {
+				t.Fatalf("group header at %d, want directly below the container runtime: %+v", at, rows)
+			}
+			var got []string
+			for _, r := range rows[at+1:] {
+				if r.kind == rowHeader {
+					break
+				}
+				got = append(got, r.id)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("group = %v, want %v", got, tc.want)
+			}
+			seen := 0
+			for _, r := range rows {
+				if r.id == "ollama" || r.id == "omlx" {
+					seen++
+				}
+			}
+			if seen != len(tc.want) {
+				t.Errorf("%d rows, want each host once", seen)
+			}
+			if r := rowFor(t, rows, "ollama"); !r.checked || !r.selectable {
+				t.Errorf("ollama = %+v", r)
+			}
+		})
+	}
 }

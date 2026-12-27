@@ -71,12 +71,17 @@ var sections = []section{
 	{"adopted: handed over to facman", func(st ownership.PackageStatus) bool { return st.State == ownership.StateAdopted }},
 }
 
+// llmHostTitle heads the local LLM hosts, which can be ticked together.
+const llmHostTitle = "local LLM hosts: tick any (or none)"
+
 // buildRows lays out the Plan table from what the session resolved and
-// scanned: one row per wanted package grouped by ownership state, and the
-// choice groups with their members as single-select rows.
+// scanned: the choice groups with their members as single-select rows, the
+// local LLM hosts whatever their state, then one row per other wanted
+// package grouped by ownership state.
 func buildRows(cat catalog.Catalog, d catalog.DesiredSet, statuses map[string]ownership.PackageStatus) []row {
 	var rows []row
 	var groups []catalog.DesiredItem
+	var hosts []row
 	bySection := make([][]row, len(sections))
 	for _, it := range d.Items {
 		e, ok := cat.Entry(it.ID)
@@ -94,6 +99,10 @@ func buildRows(cat catalog.Catalog, d catalog.DesiredSet, statuses map[string]ow
 		if !ok || (!st.Offered && !st.Present()) {
 			continue
 		}
+		if e.Category == catalog.CategoryLLMHost {
+			hosts = append(hosts, itemRow(it, st))
+			continue
+		}
 		for i, s := range sections {
 			if s.match(st) {
 				bySection[i] = append(bySection[i], itemRow(it, st))
@@ -107,6 +116,10 @@ func buildRows(cat catalog.Catalog, d catalog.DesiredSet, statuses map[string]ow
 			e, _ := cat.Entry(g.ID)
 			rows = append(rows, choiceRows(e, g, statuses)...)
 		}
+	}
+	if len(hosts) > 0 {
+		rows = append(rows, row{kind: rowHeader, text: llmHostTitle})
+		rows = append(rows, hosts...)
 	}
 	for i, s := range sections {
 		if len(bySection[i]) == 0 {

@@ -15,9 +15,10 @@ apiVersion: facman/v1
 packages:
   <package id>:          # lowercase letters, digits and . _ + @ -, starting with a letter or digit
     display: <text>      # name shown in every screen
-    category: <text>
+    category: <text>     # llm-host puts the entry in the Plan screen's local LLM hosts group
     kind: cli | gui      # required, except on a choice group
     platforms: [darwin, linux, wsl]   # optional: where the entry is offered at all
+    arch: [arm64, amd64]              # optional: the CPUs it can be installed on (below)
     detect: { ... }      # how scan finds it (below)
     install: { ... }     # per platform, ordered steps (below)
     version_policy: track | pinned | delegate   # default track
@@ -59,6 +60,10 @@ packages:
 | `link` | Rejected: `facman` never runs `brew link --force`; keg-only formulae go on `PATH` instead |
 
 No value may contain a control character (escape, newline, tab and the like).
+
+### `arch`
+
+`arch` lists the CPUs (`arm64`, `amd64`) an entry's install steps work on. On any other CPU the entry is `unavailable-here` with a reason such as "needs Apple silicon (arm64); this machine is amd64". A `report` or `host-report` step keeps its own hint on every CPU. An unknown value, or `arch` on a choice group, is exit 3. The built-in `omlx` uses it.
 
 ### `advisory`
 

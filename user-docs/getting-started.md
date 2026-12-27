@@ -50,7 +50,7 @@ Naming the cask in full trusts only that item under Homebrew 6 tap trust; never 
 
 ### macOS disk image (DMG)
 
-Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.2.1 have only `.tar.gz` archives. Open the image, then in Terminal:
+Download the disk image for your processor from the [latest release](https://github.com/stainedhead/software-factory-manager/releases/latest): `facman-macos-apple-silicon.dmg` (M1 or later) or `facman-macos-intel.dmg`. Releases up to v1.3.0 have only `.tar.gz` archives. Open the image, then in Terminal:
 
 ```sh
 sudo mkdir -p /usr/local/bin
@@ -153,12 +153,12 @@ The TUI walks through five screens:
 | Screen | What you do |
 |---|---|
 | **Scan** | Read what was found: machine, Homebrew, Node, counts by state, and findings. Press `Enter`. |
-| **Plan** | Packages grouped by state. Missing required packages start ticked. Use `space` to tick or untick, `i` for details (source, which profile wants it, detections, conflict evidence), and `/` to filter. Press `Enter`. |
+| **Plan** | The container runtime and local LLM hosts come first, then packages grouped by state. Missing required packages start ticked. Use `space` to tick or untick, `i` for details (source, which profile wants it, detections, conflict evidence), and `/` to filter. Press `Enter`. |
 | **Review** | Every exact command, in order, with the sudo, tap, trust and "unverified script" marks. **`Enter` here is your consent and the only key that gives it.** `Esc` goes back. |
 | **Run** | Progress for each command. A command that needs `sudo` gets the terminal so you can type your password into it directly. `Ctrl+C` asks, then stops after the current command. `facman` never kills a running command; a `sudo` step that has the terminal receives `Ctrl+C` itself, like any program you run. |
 | **Summary** | What was installed, which tools need a sign-in, any line to add to your shell profile, and where the logs are. Press `q` to quit. |
 
-![The Plan screen: 23 packages ticked, a choose-one container runtime, absent packages marked required, optional or needed by a language, in a scrolling list](../docs/images/facman-plan.png)
+![The Plan screen: 23 packages ticked, a choose-one container runtime, the unticked local LLM hosts Ollama and oMLX, absent packages marked required, optional or needed by a language, in a scrolling list](../docs/images/facman-plan.png)
 
 *Plan: required packages start ticked, optional ones do not.*
 

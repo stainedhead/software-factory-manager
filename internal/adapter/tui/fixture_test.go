@@ -44,6 +44,11 @@ func fixtureCatalog() catalog.Catalog {
 	cli := func(id string, b catalog.BackendID, ref string) catalog.Entry {
 		return catalog.Entry{ID: id, Kind: catalog.KindCLI, Install: onDarwin(b, ref), Detect: catalog.DetectSpec{Commands: []string{id}}}
 	}
+	llmHost := func(id, ref string) catalog.Entry {
+		e := cli(id, catalog.BackendBrewCask, ref)
+		e.Category = catalog.CategoryLLMHost
+		return e
+	}
 	claude := cli("claude-code", catalog.BackendBrewCask, "claude-code")
 	claude.Display, claude.SignInRequired, claude.Detect.Commands = "Claude Code", true, []string{"claude"}
 	colima := cli("colima", catalog.BackendBrewFormula, "colima")
@@ -66,11 +71,14 @@ func fixtureCatalog() catalog.Catalog {
 		{ID: "orbstack", Kind: catalog.KindGUI, Install: onDarwin(catalog.BackendBrewCask, "orbstack")},
 		colima,
 		cli("docker", catalog.BackendBrewFormula, "docker"),
+		llmHost("ollama", "ollama-app"),
+		llmHost("omlx", "omlx"),
 	}, Profiles: map[string]catalog.Profile{
 		"base-dev": {Name: "base-dev", Packages: []catalog.ProfilePackage{{ID: "git"}, {ID: "node"}, {ID: "awscli"}}},
 		"agentic-factory": {Name: "agentic-factory", Include: []string{"base-dev"}, Packages: []catalog.ProfilePackage{
 			{ID: "jq"}, {ID: "claude-code"}, {ID: "codex"}, {ID: "orca"}, {ID: "paperclip"},
-			{ID: "gcloud-cli", Optional: true}, {ID: "container-runtime", Optional: true}}},
+			{ID: "gcloud-cli", Optional: true}, {ID: "container-runtime", Optional: true},
+			{ID: "ollama", Optional: true}, {ID: "omlx", Optional: true}}},
 	}}
 }
 

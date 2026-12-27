@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/stainedhead/software-factory-manager/internal/domain/platform"
 )
@@ -45,7 +47,8 @@ var backendIncrement = map[BackendID]string{BackendNPM: "Increment 2"}
 //   - a gui entry on Linux without a display: unavailable-here;
 //   - the first step whose backend is implemented wins; report and
 //     host-report steps make the entry unavailable-here with their hint;
-//     an unimplemented backend gives "needs the <backend> backend".
+//     an installable step on a CPU the arch list excludes gives "needs
+//     <arch>"; an unimplemented backend gives "needs the <backend> backend".
 func SelectInstall(entry Entry, p platform.Platform, implemented BackendSet) Availability {
 	key := p.Key()
 	if !entry.OfferedOn(key) {
@@ -77,6 +80,8 @@ func SelectInstall(entry Entry, p platform.Platform, implemented BackendSet) Ava
 				hint = wingetHint(entry, s.Hint)
 			}
 			return Availability{Offered: true, Reason: reportReason(s.Backend), Hint: hint}
+		case implemented.Has(s.Backend) && len(entry.Arch) > 0 && !slices.Contains(entry.Arch, p.Arch):
+			return Availability{Offered: true, Reason: archReason(entry.Arch, p)}
 		case implemented.Has(s.Backend):
 			return Availability{Offered: true, Available: true, Step: &s}
 		case missing == nil:
@@ -84,6 +89,22 @@ func SelectInstall(entry Entry, p platform.Platform, implemented BackendSet) Ava
 		}
 	}
 	return Availability{Offered: true, Reason: needsBackend(missing.Backend), Hint: missing.Hint}
+}
+
+// archReason says which CPU the entry needs and which one this machine has.
+func archReason(want []string, p platform.Platform) string {
+	names := make([]string, len(want))
+	for i, a := range want {
+		names[i] = a
+		if a == platform.ArchARM64 && p.Key() == platform.Darwin {
+			names[i] = "Apple silicon (" + a + ")"
+		}
+	}
+	have := p.Arch
+	if have == "" {
+		have = "unknown"
+	}
+	return fmt.Sprintf("needs %s; this machine is %s", strings.Join(names, " or "), have)
 }
 
 func reportReason(b BackendID) string {
