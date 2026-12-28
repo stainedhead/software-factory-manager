@@ -8,9 +8,9 @@ Profile: agentic-factory   Scan > Plan > Review > Run > [Summary]
   colima: installed
   awscli: not installed: detection incomplete (detection incomplete: brew timed out after 10s)
   Claude Code: not installed: conflict (/opt/homebrew/bin/claude is held by orphan (); remove the d…
-  paperclip: not installed: unavailable here (needs the npm backend (Increment 2))
+  paperclip: not installed: unavailable here (needs the npm backend)
 
-Next steps (installed, sign-in required):
+Next steps:
   Sign in to Codex CLI: run codex and follow its prompts
 
 Logs:

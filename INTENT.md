@@ -29,7 +29,7 @@ Lab machines arrive in every state. Some tools are installed through Homebrew, s
 
 | Group | Packages |
 |---|---|
-| Agents and agent UIs | Claude Code (`claude-code`), Claude desktop, GitHub Copilot CLI, GitHub Copilot app, Codex CLI, Antigravity CLI (`agy`, replaces Gemini CLI), OpenCode and OMP (oh-my-pi; both default off), Hermes Agent (`hermes-agent`), Orca (`stablyai/orca/orca`), T3 Code, Paperclip (npm, run as a managed service) |
+| Agents and agent UIs | Claude Code (`claude-code`), Claude desktop, GitHub Copilot CLI, GitHub Copilot app, Codex CLI, Antigravity CLI (`agy`, replaces Gemini CLI), OpenCode and OMP (oh-my-pi; both default off), Hermes Agent (`hermes-agent`), Hermes desktop app (`hermes-desktop`, Apple silicon only, default off), Orca (`stablyai/orca/orca`), T3 Code, Paperclip (npm, run as a managed service) |
 | Developer basics | git, GitHub CLI (`gh`), tmux, VS Code, iTerm2, sqlite, Node.js (`node@24`), uv, jq, ripgrep |
 | Cloud | AWS CLI v2; optional: AWS Session Manager plugin, Google Cloud CLI, Azure CLI |
 | Optional runtime | One container runtime from a choice group: Docker Desktop, OrbStack, or Colima. Default off. |
@@ -39,7 +39,7 @@ Codex, uv, jq and ripgrep are on by default. Optional items are off by default.
 
 ## Key decisions
 
-- **Homebrew everywhere.** Homebrew is the primary backend on macOS, Linux and Windows through WSL 2. npm is the second backend, for Paperclip. macOS is the primary target.
+- **Homebrew everywhere.** Homebrew is the primary backend on macOS, Linux and Windows through WSL 2. npm, which comes with the Node.js that `facman` installs, is the second backend, for Paperclip. macOS is the primary target.
 - **Consent first.** `facman` installs only what is missing, and only after the developer agrees. In unattended runs, the checked-in configuration list is the consent and is recorded with its path and commit.
 - **Own only what we install.** Each package has an explicit ownership state: absent, foreign, managed, adopted, drifted, duplicate, or conflict. Foreign tools are reported, never changed, unless the developer adopts them. Conflicting files are never overwritten or forced.
 - **Safest choice is the default.** A risky option needs an explicit choice in the TUI or in the file. Paperclip listens on localhost unless remote exposure is written into the configuration. Third-party taps need explicit trust.

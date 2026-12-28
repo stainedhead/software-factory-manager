@@ -7,7 +7,7 @@
 
 It runs as an interactive terminal UI for developers and as a headless CLI for scripts and CI. It installs through Homebrew on macOS (the primary platform), Linux and Windows through WSL 2.
 
-![The facman Review screen: the Homebrew path and the 32 numbered brew commands it will run, in order, with dependency, tap, trust and sudo notes, followed by the consent line](docs/images/facman-review.png)
+![The facman Review screen: the Homebrew path and the 33 numbered install commands it will run, in order, with dependency, tap, trust and sudo notes, followed by the consent line](docs/images/facman-review.png)
 
 *The Review screen on an empty Mac: every command `facman` will run, in order. Nothing changes until you press `Enter`.*
 
@@ -39,12 +39,12 @@ For the full purpose, audience and key decisions, read [INTENT.md](INTENT.md) an
 
 ## Project status
 
-Increment 1 (MVP) is complete: the TUI and the headless commands `scan`, `plan`, `apply`, `status` and `doctor`, each with `--json`, on macOS, Linux and WSL 2 through Homebrew. Later increments are designed and documented but not built yet. Their flags are recognized and exit with code 64, naming the increment that delivers them.
+Increment 1 (MVP) is complete: the TUI and the headless commands `scan`, `plan`, `apply`, `status` and `doctor`, each with `--json`, on macOS, Linux and WSL 2 through Homebrew, and through npm for Paperclip. Later increments are designed and documented but not built yet. Their flags are recognized and exit with code 64, naming the increment that delivers them.
 
 | Increment | Adds | State |
 |---|---|---|
 | 1 | TUI, `scan`, `plan`, `apply`, `status`, `doctor`, custom catalogs, Homebrew bootstrap | **Available** |
-| 2 | npm backend (Paperclip), upgrade, uninstall, adopt, managed services, `-nop` | Planned |
+| 2 | Upgrade, uninstall, adopt, managed services, `-nop` | Planned |
 | 3 | Configuration lists for unattended runs (`-cl`), `--set`, `--check` | Planned |
 | 4 | Templates, schemas and `facman validate` | Planned |
 | 5 | Per-tool setup flags (`-hs`, `-ps`, `-os`, `-ts`) and `export` | Planned |
@@ -232,11 +232,12 @@ Install sources are Homebrew formulae and casks on both macOS and Linux unless n
 | GitHub Copilot CLI | `copilot-cli` | Cask `copilot-cli` | On |
 | OpenAI Codex CLI | `codex` | Cask `codex` | On |
 | Google Antigravity CLI (`agy`) | `antigravity-cli` | Cask `antigravity-cli` | On |
-| Hermes Agent (Nous Research) | `hermes-agent` | Formula `hermes-agent`; brings Python 3.14 | On |
+| Hermes Agent CLI (Nous Research) | `hermes-agent` | Formula `hermes-agent`; brings Python 3.14 | On |
 | Orca agent IDE (Stably AI) | `orca` | Tap cask `stablyai/orca/orca`, trusted per item; macOS | On |
-| Paperclip agent orchestration server | `paperclip` | npm `paperclipai`, run as a user service; needs the npm backend (Increment 2) | On |
+| Paperclip agent orchestration server | `paperclip` | npm `paperclipai`, with Node.js 24 installed first when needed; running it as a user service is planned (Increment 2) | On |
 | GitHub Copilot app | `github-copilot-app` | Cask `github-copilot-app` | Off |
 | T3 Code (beta) | `t3-code` | Cask `t3-code` | Off |
+| Hermes desktop app (Nous Research) | `hermes-desktop` | Cask `hermes-desktop`; Apple silicon Macs with macOS 13+ only (host install hint on WSL) | Off |
 | OpenCode | `opencode` | Formula `opencode` | Off |
 | OMP (oh-my-pi) | `omp` | Tap formula `can1357/tap/omp`, trusted per item | Off |
 

@@ -130,7 +130,7 @@ func TestPlanScreen(t *testing.T) {
 		{id: "gcloud-cli", selectable: true, note: "optional in agentic-factory"},
 		{id: "git", note: "adopt arrives in Increment 2"},
 		{id: "node", note: "24.1.0"},
-		{id: "paperclip", greyd: true, note: "needs the npm backend (Increment 2)"},
+		{id: "paperclip", greyd: true, note: "needs the npm backend"},
 		{id: "claude-code", greyd: true, note: "/opt/homebrew/bin/claude held by orphan (dangling symlink)"},
 		{id: "awscli", greyd: true, note: "brew timed out"},
 		{id: "orbstack", selectable: true},

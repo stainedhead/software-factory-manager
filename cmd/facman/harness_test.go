@@ -104,7 +104,7 @@ func newFixture(t *testing.T, m machine, edit ...func(*fakeworld.World)) *fixtur
 		t.Fatal(err)
 	}
 	f.cat = cat
-	w := fakeworld.World{Brew: brewWorld(cat, f.platform(), f.prefix), Rules: []fakeworld.Rule{
+	w := fakeworld.World{Brew: brewWorld(cat, f.platform(), f.prefix), NPM: npmWorld(cat, f.prefix), Rules: []fakeworld.Rule{
 		{Cmd: "xcode-select", Args: []string{"-p"}, Stdout: "/Library/Developer/CommandLineTools\n"},
 		{Cmd: "mdfind"},
 		{Cmd: "getconf", Args: []string{"GNU_LIBC_VERSION"}, Stdout: "glibc " + m.glibc + "\n"},
@@ -224,6 +224,7 @@ func brewWorld(cat catalog.Catalog, p platform.Platform, prefix string) *fakewor
 				if s.ID == "node@24" {
 					fm.KegOnly = true
 					fm.Symlinks[filepath.Join("opt", "node@24")] = keg
+					fm.Programs = []string{filepath.Join(keg, "bin", "npm")}
 				}
 				b.Formulae[s.ID] = fm
 			case catalog.BackendBrewCask:
@@ -242,6 +243,22 @@ func brewWorld(cat catalog.Catalog, p platform.Platform, prefix string) *fakewor
 		}
 	}
 	return b
+}
+
+// npmWorld makes every npm item of the catalog installable by the fake npm,
+// which writes to the Homebrew prefix like the npm of the node@24 formula.
+func npmWorld(cat catalog.Catalog, prefix string) *fakeworld.NPM {
+	n := &fakeworld.NPM{Prefix: prefix, Packages: map[string]fakeworld.NPMPackage{}}
+	for _, e := range cat.Entries {
+		for _, steps := range e.Install {
+			for _, s := range steps {
+				if s.Backend == catalog.BackendNPM {
+					n.Packages[s.ID] = fakeworld.NPMPackage{Version: "1.0.0", Commands: e.Detect.Commands}
+				}
+			}
+		}
+	}
+	return n
 }
 
 // run runs facman in-process with stdin that is not a terminal.
@@ -317,11 +334,11 @@ func (f *fixture) records() map[string]inventory.Record {
 	return out
 }
 
-// mutating returns the recorded brew invocations that change the machine.
+// mutating returns the recorded brew and npm invocations that change the machine.
 func (f *fixture) mutating() [][]string {
 	var out [][]string
 	for _, inv := range f.fake.Log(f.t) {
-		if filepath.Base(inv.Argv[0]) == "brew" && len(inv.Argv) > 1 && slices.Contains([]string{"install", "tap", "trust"}, inv.Argv[1]) && len(inv.Argv) > 2 {
+		if slices.Contains([]string{"brew", "npm"}, inv.Argv[0]) && len(inv.Argv) > 1 && slices.Contains([]string{"install", "tap", "trust"}, inv.Argv[1]) && len(inv.Argv) > 2 {
 			out = append(out, inv.Argv)
 		}
 	}

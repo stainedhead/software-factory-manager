@@ -18,6 +18,7 @@ import (
 	"github.com/stainedhead/software-factory-manager/internal/adapter/execrunner"
 	"github.com/stainedhead/software-factory-manager/internal/adapter/fsprobe"
 	"github.com/stainedhead/software-factory-manager/internal/adapter/installer"
+	"github.com/stainedhead/software-factory-manager/internal/adapter/npm"
 	platformprobe "github.com/stainedhead/software-factory-manager/internal/adapter/platform"
 	"github.com/stainedhead/software-factory-manager/internal/adapter/session"
 	"github.com/stainedhead/software-factory-manager/internal/adapter/sqlite"
@@ -175,7 +176,7 @@ func newApp(o options) *cli.App {
 			detect.NewBundleDetector(runner, detect.BundleOptions{AppDirs: o.AppDirs}),
 			detect.NewNPMDetector(runner),
 		},
-		Backends:  map[catalog.BackendID]session.Backend{catalog.BackendBrewFormula: formula, catalog.BackendBrewCask: cask},
+		Backends:  map[catalog.BackendID]session.Backend{catalog.BackendBrewFormula: formula, catalog.BackendBrewCask: cask, catalog.BackendNPM: npm.New(machine.NPMTarget)},
 		Probe:     fsprobe.New(runner, fsprobe.Options{Locations: machine.Locations, Env: machine.Env}),
 		Runner:    runner,
 		Installer: installer.New(installer.Options{URL: o.InstallerURL, Client: o.HTTPClient, TempDir: o.TempDir}),

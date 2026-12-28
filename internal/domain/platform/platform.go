@@ -151,6 +151,9 @@ const (
 	// toolchain) is missing and facman cannot install it here, but selected
 	// items need it to build.
 	CodeAdvisoryMissing = "advisory-missing"
+	// CodeSideBySide is a plan warning: a keg-only package is installed next
+	// to an older copy of it that a selected item cannot use.
+	CodeSideBySide = "side-by-side"
 )
 
 // Finding is one bootstrap or doctor observation.

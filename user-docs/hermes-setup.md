@@ -4,6 +4,23 @@
 
 Use a Hermes setup spec to give every machine the same Hermes configuration: model and provider, toolsets, MCP servers, the agent's identity (`SOUL.md`), skills and profiles.
 
+## CLI and desktop app
+
+`facman` offers both today, as separate items:
+
+| Item | Catalog ID | Where | Default |
+|---|---|---|---|
+| Hermes Agent CLI | `hermes-agent` | macOS, Linux and WSL | On, unless the desktop app is selected or installed |
+| Hermes desktop app | `hermes-desktop` | Apple silicon Macs with macOS 13 or later | Off |
+
+```bash
+facman apply --profile agentic-factory --with hermes-desktop
+```
+
+- **Other platforms.** Nous Research builds no Intel Mac app and lists no Linux package yet, so `facman` shows the app as `unavailable-here` there. On WSL, install it on the Windows host (Windows 11 22H2 or later) from [hermesagent.com/desktop](https://hermesagent.com/desktop).
+- **The app brings its own `hermes` command.** When it starts, it links `hermes` into `~/.local/bin`, so `facman` leaves the separate CLI out when you select the app, or when the app is already installed. Put `~/.local/bin` on your `PATH` to use the command. `brew install` alone does not create the link: open the app once first. This comes from the app's source code and has not been tested on a lab Mac.
+- **Both on one Mac.** Tick `hermes-agent` again on the Plan screen, or add `--with hermes-agent`. The app and the CLI use the same settings and sessions but update separately, so their versions can differ, and the order of your `PATH` decides which `hermes` runs. A CLI that is already installed is left alone.
+
 ## What Hermes reads
 
 Hermes keeps everything as plain files in `~/.hermes/`, or in `$HERMES_HOME` for a profile:

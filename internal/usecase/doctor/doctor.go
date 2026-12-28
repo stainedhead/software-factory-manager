@@ -61,7 +61,7 @@ func (r Report) Err() error {
 	return failure.Drift("doctor found %d problem(s) to fix", n)
 }
 
-// Run checks every catalog brew item available on this platform for link
+// Run checks every catalog item available on this platform for link
 // conflicts, and every tap item for its tap and trust state. A check that
 // cannot finish is an info finding, not an error.
 func (s *Service) Run(ctx context.Context, in Input) Report {
@@ -71,7 +71,7 @@ func (s *Service) Run(ctx context.Context, in Input) Report {
 			continue
 		}
 		avail := catalog.SelectInstall(e, in.Platform, s.Implemented)
-		if avail.Step == nil || !avail.Step.Backend.IsBrew() {
+		if avail.Step == nil {
 			continue
 		}
 		step := *avail.Step

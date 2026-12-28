@@ -120,22 +120,6 @@ func TestRelativePathEntryNeverRuns(t *testing.T) {
 	}
 }
 
-// Review FR-016: Paperclip's unavailable reason is printed once, in plan
-// and scan text, on Linux and macOS.
-func TestPaperclipReasonOnce(t *testing.T) {
-	const want = "paperclip: unavailable-here; needs the npm backend (Increment 2)\n"
-	for _, goos := range []string{"linux", "darwin"} {
-		t.Run(goos, func(t *testing.T) {
-			f := newFixture(t, machine{goos: goos})
-			f.want(0, f.run("plan", "--profile", "agentic-factory"))
-			out := f.stdout.String()
-			if !strings.Contains(out, "  "+want) || strings.Count(out, "Increment 2") != 1 {
-				t.Errorf("plan text:\n%s\nwant the line %q once", out, want)
-			}
-		})
-	}
-}
-
 // Review FR-007: a brew install killed by SIGTERM is recorded with exit
 // 143 and its signal, and its log ends with the outcome footer.
 func TestSignalKilledInstallIsRecorded(t *testing.T) {

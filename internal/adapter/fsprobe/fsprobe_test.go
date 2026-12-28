@@ -49,6 +49,8 @@ var claudeEntry = catalog.Entry{ID: "claude-code", Kind: catalog.KindCLI,
 var ghEntry = catalog.Entry{ID: "gh", Kind: catalog.KindCLI,
 	Install: map[platform.Key][]catalog.InstallStep{platform.Darwin: {{Backend: catalog.BackendBrewFormula, ID: "gh"}}}}
 
+var paperclipEntry = catalog.Entry{ID: "paperclip", Install: map[platform.Key][]catalog.InstallStep{platform.Darwin: {{Backend: catalog.BackendNPM, ID: "paperclipai"}}}}
+
 func TestProbe(t *testing.T) {
 	for name, root := range fixtureRoots(t) {
 		t.Run(name, func(t *testing.T) { probeFixtureAt(t, root) })
@@ -104,6 +106,7 @@ func probeFixtureAt(t *testing.T, root string) {
 		{"other-formula", claudeEntry, plan.OwnerOtherBrew, "brew formula gemini-cli", true, false, true, ""},
 		{"npm-scoped", claudeEntry, plan.OwnerNPM, "npm @anthropic-ai/claude-code", true, false, true, ""},
 		{"npm-plain", claudeEntry, plan.OwnerNPM, "npm paperclipai", true, false, true, ""},
+		{"npm-plain", paperclipEntry, plan.OwnerThisPackage, "npm paperclipai", true, false, true, ""},
 		{"native", claudeEntry, plan.OwnerOtherInstaller, "native install", true, false, true, ""},
 		{"adir", claudeEntry, plan.OwnerOrphan, "", false, false, false, "directory"},
 	}

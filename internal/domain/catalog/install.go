@@ -33,9 +33,6 @@ type Availability struct {
 // Unavailable reports the unavailable-here case: offered but not installable.
 func (a Availability) Unavailable() bool { return a.Offered && !a.Available }
 
-// backendIncrement names when an unimplemented backend arrives.
-var backendIncrement = map[BackendID]string{BackendNPM: "Increment 2"}
-
 // SelectInstall chooses how entry is installed on p, given the backends this
 // build implements (FR-043, FR-044, FR-045). Rules, in order:
 //   - a platforms list that excludes p: not offered;
@@ -115,9 +112,6 @@ func reportReason(b BackendID) string {
 }
 
 func needsBackend(b BackendID) string {
-	if inc, ok := backendIncrement[b]; ok {
-		return fmt.Sprintf("needs the %s backend (%s)", b, inc)
-	}
 	return fmt.Sprintf("needs the %s backend, which this version does not provide", b)
 }
 

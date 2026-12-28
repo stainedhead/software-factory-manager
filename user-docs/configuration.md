@@ -38,7 +38,7 @@ Repeated values for the same flag are de-duplicated. An unknown flag, a value fl
 | Flag | Arrives in |
 |---|---|
 | `--configuration-list` / `-cl <file>`, `--check`, `--set` | Increment 3 ([configuration lists](configuration-list.md)) |
-| `--no-paperclip` / `-nop` | Increment 2, with the npm backend |
+| `--no-paperclip` / `-nop` | Increment 2. Until then, untick Paperclip on the Plan screen |
 | `--hermes-setup` / `-hs`, `--paperclip-setup` / `-ps`, `--orca-setup` / `-os`, `--t3-setup` / `-ts`, `--review` | Increment 5 ([per-tool setup](README.md)) |
 | `--catalog <git URL>` | A later increment. Today only a local directory works. |
 
@@ -48,11 +48,13 @@ The short forms are recognized only as whole words. `-nop=x` and `-no` are usage
 
 | Profile | Contents |
 |---|---|
-| `agentic-factory` | Includes `base-dev` and `dev-languages`. Adds Claude Code, Claude Desktop, Copilot CLI, Antigravity CLI, Codex, Hermes Agent, Orca, Paperclip, uv, jq and ripgrep. Optional: GitHub Copilot app, OpenCode, OMP (oh-my-pi), a container runtime (OrbStack, Colima or Docker Desktop), the [local LLM hosts](local-llm-hosts.md) Ollama and oMLX, Session Manager plugin, gcloud CLI, Azure CLI and T3 Code. |
+| `agentic-factory` | Includes `base-dev` and `dev-languages`. Adds Claude Code, Claude Desktop, Copilot CLI, Antigravity CLI, Codex, Hermes Agent, Orca, Paperclip, uv, jq and ripgrep. Optional: GitHub Copilot app, the [Hermes desktop app](hermes-setup.md#cli-and-desktop-app), OpenCode, OMP (oh-my-pi), a container runtime (OrbStack, Colima or Docker Desktop), the [local LLM hosts](local-llm-hosts.md) Ollama and oMLX, Session Manager plugin, gcloud CLI, Azure CLI and T3 Code. |
 | `base-dev` | git, GitHub CLI, tmux, Visual Studio Code, iTerm2 (macOS only), sqlite, Node.js 24 (with pnpm, ESLint and Prettier) and AWS CLI v2. |
 | `dev-languages` | Java, JavaScript (Node.js 24), TypeScript 7, Go and Rust, each with its build tools and linters. Optional: more languages, language tooling and database clients. See [Development languages](development-languages.md). |
 
-Paperclip is in the profile but is `unavailable-here` until the npm backend ships in Increment 2. Orca's Linux support is unverified, so on Linux it is reported, not installed. Node is installed as the keg-only `node@24`. `facman` never runs `brew link --force`, so the Summary prints the `PATH` line to add to your shell profile.
+Paperclip has no Homebrew package, so `facman` installs it with `npm install -g --legacy-peer-deps paperclipai`. npm comes with Node.js, which is planned first when it is missing. If your Node.js is older than 24.11, has no npm, or keeps global packages in a folder you cannot write to, `facman` installs `node@24` next to it, says so in the plan, and leaves yours alone. `facman` does not start Paperclip: run `paperclipai onboard` afterwards, as the Summary says.
+
+Orca's Linux support is unverified, so on Linux it is reported, not installed. Node is installed as the keg-only `node@24`. `facman` never runs `brew link --force`, so the Summary prints the `PATH` line to add to your shell profile.
 
 ## Catalog directories
 
@@ -74,7 +76,7 @@ Paperclip is in the profile but is `unavailable-here` until the npm backend ship
   - `tap`: `user/repo`;
   - `detect.commands`: bare executable names (no `/`, no `..`, no leading `-` or `.`), and `detect.version.cmd` must start with one of them;
   - no control character (escape, newline, tab and the like) anywhere in display text, hints, versions, globs or IDs.
-- Install steps use the backends `brew-formula` and `brew-cask`. The `npm` backend is accepted in the file but planned only from Increment 2. `report` and `host-report` steps make an entry `unavailable-here` with a hint.
+- Install steps use the backends `brew-formula`, `brew-cask` and `npm`. An `npm` entry must list `node` in `requires`. `report` and `host-report` steps make an entry `unavailable-here` with a hint.
 - The report records the catalog revision as `dir:<absolute path>@<sha256 of the files>`. The built-in catalog is `embedded:<version>`.
 
 A minimal example is [testdata/catalogs/integration/](../testdata/catalogs/integration/), a one-entry catalog with GNU `hello`. The full format is in [docs/catalog-format.md](../docs/catalog-format.md) and in the built-in [catalog.yaml](../internal/adapter/catalogyaml/embedded/catalog.yaml).

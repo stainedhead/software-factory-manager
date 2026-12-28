@@ -108,7 +108,7 @@ func fixtureScan(cat catalog.Catalog) scan.Result {
 			IsSymlink: true, SymlinkTarget: "/Users/j/.local/bin/claude", Dangling: true},
 		FailingCommand: []string{"brew", "install", "--cask", "claude-code"}, FixHint: "remove the dangling link yourself: rm /opt/homebrew/bin/claude"}
 	paperclip := absent("paperclip")
-	paperclip.State, paperclip.UnavailableReason = ownership.StateUnavailableHere, "needs the npm backend (Increment 2)"
+	paperclip.State, paperclip.UnavailableReason = ownership.StateUnavailableHere, "needs the npm backend"
 	byID := map[string]ownership.PackageStatus{
 		"git":         found("git", ownership.StateForeign, catalog.ProvBrew, "2.47.0", "/opt/homebrew/bin/git"),
 		"node":        found("node", ownership.StateManaged, catalog.ProvBrew, "24.1.0", "/opt/homebrew/opt/node@24/bin/node"),

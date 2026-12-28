@@ -86,8 +86,20 @@ func (s *Service) CheckAll(ctx context.Context, items []Item) Result {
 	return res
 }
 
-// InstallArgv is the brew command that would fail for step.
+// InstallArgv is the install command for step: the one that would fail on a
+// conflict, and for npm the one the backend plans.
 func InstallArgv(step catalog.InstallStep) []string {
+	if step.Backend == catalog.BackendNPM {
+		argv := []string{"npm", "install", "-g"}
+		if step.LegacyPeerDeps {
+			argv = append(argv, "--legacy-peer-deps")
+		}
+		spec := step.ID
+		if step.Version != "" {
+			spec += "@" + step.Version
+		}
+		return append(argv, spec)
+	}
 	if step.Backend == catalog.BackendBrewCask {
 		return []string{"brew", "install", "--cask", step.ID}
 	}

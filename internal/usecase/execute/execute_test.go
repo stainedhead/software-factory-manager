@@ -710,8 +710,8 @@ func TestStoreAndRunnerErrors(t *testing.T) {
 			func(h *harness) { h.inv.trErr = errors.New("constraint") }, 1, 0, "recording it failed"},
 		{"trust without step", plan.Plan{Actions: []plan.Action{{ID: 1, Kind: plan.ActionTrust, PackageID: "orca", Commands: []plan.Command{brew("trust", "x/y/z")}}}},
 			func(*harness) {}, 1, 0, "without its tap"},
-		{"install without brew install", plan.Plan{Actions: []plan.Action{install(1, "pc", plan.Command{Argv: []string{"npm", "install", "-g", "pc"}})}},
-			func(*harness) {}, 1, 0, "no brew install command"},
+		{"install without an install command", plan.Plan{Actions: []plan.Action{install(1, "pc", plan.Command{Argv: []string{"npm", "ci"}})}},
+			func(*harness) {}, 1, 0, "no install command"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

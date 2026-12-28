@@ -11,11 +11,13 @@ import (
 	"github.com/stainedhead/software-factory-manager/internal/domain/catalog"
 	"github.com/stainedhead/software-factory-manager/internal/domain/failure"
 	"github.com/stainedhead/software-factory-manager/internal/domain/inventory"
+	"github.com/stainedhead/software-factory-manager/internal/domain/ownership"
 	"github.com/stainedhead/software-factory-manager/internal/domain/plan"
 	"github.com/stainedhead/software-factory-manager/internal/domain/platform"
 	"github.com/stainedhead/software-factory-manager/internal/usecase/execute"
 	"github.com/stainedhead/software-factory-manager/internal/usecase/planning"
 	"github.com/stainedhead/software-factory-manager/internal/usecase/process"
+	"github.com/stainedhead/software-factory-manager/internal/usecase/scan"
 )
 
 var t0 = time.Date(2026, 11, 14, 19, 0, 0, 0, time.UTC)
@@ -414,5 +416,26 @@ func TestTUISteps(t *testing.T) {
 	}
 	if r.Result().Summary == nil {
 		t.Error("no summary")
+	}
+}
+
+// The scan tells the resolver which packages are here already and which
+// cannot be installed here.
+func TestOnThisMachine(t *testing.T) {
+	r := &Run{}
+	in := catalog.Selection{Profiles: []string{"p"}}
+	if got := r.onThisMachine(in); got.Present != nil || got.Unavailable != nil {
+		t.Errorf("without a scan = %+v", got)
+	}
+	r.res.Scan = &scan.Result{Statuses: []ownership.PackageStatus{
+		{PackageID: "here", Offered: true, State: ownership.StateForeign, Winner: &ownership.Detection{}},
+		{PackageID: "absent", Offered: true, State: ownership.StateAbsent},
+		{PackageID: "unavailable", Offered: true, State: ownership.StateUnavailableHere},
+		{PackageID: "not-offered", State: ownership.StateAbsent},
+		{PackageID: "unknown", Offered: true, State: ownership.StateAbsent, Incomplete: true},
+	}}
+	got := r.onThisMachine(in)
+	if strings.Join(got.Present, ",") != "here" || strings.Join(got.Unavailable, ",") != "unavailable,not-offered,unknown" {
+		t.Errorf("got present %v, unavailable %v", got.Present, got.Unavailable)
 	}
 }

@@ -2,6 +2,7 @@ package summary
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stainedhead/software-factory-manager/internal/domain/catalog"
@@ -95,6 +96,21 @@ func TestBuild(t *testing.T) {
 	}
 	if !slices.Equal(s.ProfileLines, []string{`eval "$(/opt/homebrew/bin/brew shellenv)"`, `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`}) {
 		t.Errorf("profile = %q", s.ProfileLines)
+	}
+}
+
+// An installed service entry gets its first-run command as a next step; one
+// without a command, or not installed, gets none.
+func TestServiceSetupStep(t *testing.T) {
+	svc := func(id string, raw map[string]any) catalog.Entry {
+		return catalog.Entry{ID: id, Display: id, Service: &catalog.ServiceSpec{Raw: raw}}
+	}
+	in := Input{
+		Catalog: catalog.Catalog{Entries: []catalog.Entry{svc("a", map[string]any{"setup_cmd": "a init"}), svc("b", nil), svc("c", map[string]any{"setup_cmd": "c init"})}},
+		Results: []Result{{ActionID: 1, PackageID: "a", Status: StatusSucceeded}, {ActionID: 2, PackageID: "b", Status: StatusSucceeded}, {ActionID: 3, PackageID: "c", Status: StatusFailed}},
+	}
+	if got := Build(in).NextSteps; len(got) != 1 || !strings.Contains(got[0], "Set up a: run a init") {
+		t.Errorf("next steps = %q", got)
 	}
 }
 

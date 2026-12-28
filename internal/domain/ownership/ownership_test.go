@@ -13,7 +13,7 @@ import (
 
 var (
 	offered     = catalog.Availability{Offered: true, Available: true}
-	unavailable = catalog.Availability{Offered: true, Reason: "needs the npm backend (Increment 2)", Hint: "later"}
+	unavailable = catalog.Availability{Offered: true, Reason: "needs the npm backend", Hint: "later"}
 	notOffered  = catalog.Availability{}
 	installedAt = time.Date(2026, 11, 14, 19, 0, 0, 0, time.UTC)
 )

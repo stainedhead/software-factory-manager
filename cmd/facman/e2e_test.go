@@ -224,10 +224,7 @@ func TestApplyAuditAndIdempotence(t *testing.T) {
 	if i, j := strings.Index(f.stderr.String(), "brew install jq"), strings.Index(f.stderr.String(), "Proceed?"); i > j {
 		t.Error("the prompt came before the command list")
 	}
-	var ran [][]string
-	for _, m := range f.mutating() {
-		ran = append(ran, append([]string{"brew"}, m[1:]...))
-	}
+	ran := f.mutating()
 	if !slices.EqualFunc(ran, planned, slices.Equal[[]string]) {
 		t.Errorf("ran:\n%q\nplanned:\n%q", ran, planned)
 	}
@@ -244,7 +241,7 @@ func TestApplyAuditAndIdempotence(t *testing.T) {
 		}
 	}
 	recs := f.records()
-	for _, id := range []string{"jq", "gh", "claude-code", "orca", "node"} {
+	for _, id := range []string{"jq", "gh", "claude-code", "orca", "node", "paperclip"} {
 		if recs[id].State != inventory.StateManaged {
 			t.Errorf("%s record = %+v, want managed", id, recs[id])
 		}
@@ -255,6 +252,13 @@ func TestApplyAuditAndIdempotence(t *testing.T) {
 	}
 	if !strings.Contains(f.stdout.String(), "Claude Code (CLI): installed, sign-in required") {
 		t.Errorf("summary:\n%s", f.stdout.String())
+	}
+
+	if ref := recs["paperclip"].BackendRef; ref != "npm:paperclipai" {
+		t.Errorf("paperclip ref = %q", ref)
+	}
+	if !strings.Contains(f.stdout.String(), "run paperclipai onboard") {
+		t.Errorf("summary misses the Paperclip setup step:\n%s", f.stdout.String())
 	}
 
 	// second run: nothing to do, no prompt, exit 0 (FR-076).
@@ -668,7 +672,7 @@ func TestTUIInstall(t *testing.T) {
 		t.Fatal("something ran before consent")
 	}
 	press("\r")
-	waitFor("Next steps (installed, sign-in required)")
+	waitFor("Next steps:")
 	press("q")
 	select {
 	case c := <-code:
@@ -864,6 +868,45 @@ func TestPlanOptionalAgents(t *testing.T) {
 			}
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("commands = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// Hermes (design §2 row 1): the CLI is on by default everywhere, and the
+// desktop app is a separate option that only Apple silicon Macs can install.
+// The app brings its own CLI, so selecting it leaves the CLI package out.
+func TestPlanHermes(t *testing.T) {
+	const cli, app = "brew install hermes-agent", "brew install --cask hermes-desktop"
+	tests := []struct {
+		name string
+		m    machine
+		with []string
+		want []string
+		// out is text the plain plan must show.
+		out string
+	}{
+		{"CLI only by default", machine{}, nil, []string{cli}, cli},
+		{"app instead of the CLI on Apple silicon", machine{}, []string{"--with", "hermes-desktop"}, []string{app}, "hermes-desktop provides it"},
+		{"both by name", machine{}, []string{"--with", "hermes-desktop", "--with", "hermes-agent"}, []string{cli, app}, app},
+		{"app is not planned on Linux", machine{goos: "linux"}, []string{"--with", "hermes-desktop"}, []string{cli}, "hermes-desktop"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t, tt.m)
+			f.want(0, f.run(append([]string{"plan", "--json", "--profile", "agentic-factory"}, tt.with...)...))
+			var got []string
+			for _, a := range actions(f.doc()) {
+				if id := a["package_id"]; id == "hermes-agent" || id == "hermes-desktop" {
+					got = append(got, argv(a, 0))
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("commands = %q, want %q", got, tt.want)
+			}
+			f.want(0, f.run(append([]string{"plan", "--profile", "agentic-factory"}, tt.with...)...))
+			if out := f.stdout.String() + f.stderr.String(); !strings.Contains(out, tt.out) {
+				t.Errorf("plan lacks %q:\n%s", tt.out, out)
 			}
 		})
 	}

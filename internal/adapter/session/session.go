@@ -9,11 +9,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/stainedhead/software-factory-manager/internal/domain/catalog"
@@ -70,8 +73,8 @@ type State struct {
 	Close func() error
 }
 
-// Backend is an install backend (brew-formula, brew-cask). Implemented by
-// adapter/brew.
+// Backend is an install backend (brew-formula, brew-cask, npm). Implemented
+// by adapter/brew and adapter/npm.
 type Backend interface {
 	planning.Backend
 }
@@ -216,6 +219,8 @@ type Run struct {
 	state  *State
 	unlock func()
 	closed bool
+	// npmProblem says why npm cannot install global packages here.
+	npmProblem string
 }
 
 func (r *Run) result() Result {
@@ -288,11 +293,14 @@ func (r *Run) start(ctx context.Context) error {
 		return asKind(failure.KindValidation, "loading the catalog", err)
 	}
 	r.res.Catalog = &cat
-	sr, err := r.s.scanner(st).Run(ctx, scan.Input{Catalog: cat, Env: r.s.scanEnv(ctx, rep), HoldsLock: r.unlock != nil, ReadOnly: r.req.DryRun})
+	env := r.s.scanEnv(ctx, rep)
+	r.npmProblem = npmProblem(env.NPMPrefix)
+	sr, err := r.s.scanner(st).Run(ctx, scan.Input{Catalog: cat, Env: env, HoldsLock: r.unlock != nil, ReadOnly: r.req.DryRun})
 	if err != nil {
 		return asKind(failure.KindBootstrap, "scanning", err)
 	}
 	r.res.Scan = &sr
+	r.s.setNPMTarget(env, sr.StatusMap(), r.npmProblem)
 	return nil
 }
 
@@ -352,11 +360,51 @@ func (s *Session) scanEnv(ctx context.Context, rep platform.BootstrapReport) sca
 	}
 	env := scan.Env{Platform: rep.Platform, Home: s.d.Home, Path: filepath.SplitList(path), BrewPrefix: rep.Homebrew.Prefix,
 		BrewPath: rep.Homebrew.Path, CLT: rep.CLT, Vars: vars}
-	if rep.Node.NPM {
-		env.NPMPrefix = s.npmPrefix(ctx, vars)
-	}
+	env.NPMPrefix = s.npmPrefix(ctx, vars)
 	s.d.Machine.setNPMPrefix(env.NPMPrefix)
 	return env
+}
+
+// npmProblem says why npm cannot install global packages, given its global
+// prefix ("" when npm did not answer), or returns "". facman never uses sudo
+// for npm, so a prefix another user owns is a problem.
+func npmProblem(prefix string) string {
+	if prefix == "" {
+		return "npm is not available"
+	}
+	for _, dir := range []string{"bin", filepath.Join("lib", "node_modules")} {
+		if p := filepath.Join(prefix, dir); !writable(p) {
+			return fmt.Sprintf("npm installs global packages into %s, which you cannot write to", p)
+		}
+	}
+	return ""
+}
+
+// writable reports whether the user can create entries in dir or, when it
+// does not exist yet, create it in its nearest existing parent.
+func writable(dir string) bool {
+	for {
+		fi, err := os.Stat(dir)
+		switch {
+		case err == nil:
+			const writeAndSearch = 0x2 | 0x1 // W_OK | X_OK
+			return fi.IsDir() && syscall.Access(dir, writeAndSearch) == nil
+		case !errors.Is(err, fs.ErrNotExist) || dir == filepath.Dir(dir):
+			return false
+		}
+		dir = filepath.Dir(dir)
+	}
+}
+
+// setNPMTarget records the prefix an npm install will write to: npm's own
+// when the Node.js that is there is used, else the Homebrew prefix, where
+// the node@24 formula's npm puts global packages.
+func (s *Session) setNPMTarget(env scan.Env, statuses map[string]ownership.PackageStatus, problem string) {
+	target := env.BrewPrefix
+	if node := statuses[catalog.NodePackageID]; problem == "" && node.Present() && node.Satisfying {
+		target = env.NPMPrefix
+	}
+	s.d.Machine.setNPMTarget(target)
 }
 
 func (s *Session) npmPrefix(ctx context.Context, vars map[string]string) string {
@@ -408,7 +456,7 @@ func (t tapChecker) TapState(ctx context.Context, step catalog.InstallStep) (boo
 }
 
 // Plan resolves the profiles (exit 3 on unknown IDs or conflicting pins),
-// runs the conflict pre-flight for the selected absent brew items and
+// runs the conflict pre-flight for the selected absent items and
 // builds the plan.
 func (r *Run) Plan(ctx context.Context, profiles, with []string) error {
 	return r.PlanSelection(ctx, catalog.Selection{Profiles: profiles, With: with})
@@ -417,11 +465,29 @@ func (r *Run) Plan(ctx context.Context, profiles, with []string) error {
 // Resolve resolves a selection against the run's catalog without planning
 // (the TUI Plan screen re-resolves on every toggle). Errors are exit 3.
 func (r *Run) Resolve(sel catalog.Selection) (catalog.DesiredSet, error) {
-	d, err := catalog.ResolveSelection(*r.res.Catalog, sel)
+	d, err := catalog.ResolveSelection(*r.res.Catalog, r.onThisMachine(sel))
 	if err != nil {
 		return d, asKind(failure.KindValidation, "resolving the profiles", err)
 	}
 	return d, nil
+}
+
+// onThisMachine adds what the scan found to sel: the packages that are here
+// already and those that will not be installed here.
+func (r *Run) onThisMachine(sel catalog.Selection) catalog.Selection {
+	sel.Present, sel.Unavailable = nil, nil
+	if r.res.Scan == nil {
+		return sel
+	}
+	for _, st := range r.res.Scan.Statuses {
+		switch {
+		case st.Present():
+			sel.Present = append(sel.Present, st.PackageID)
+		case !st.Offered || st.Incomplete || st.State == ownership.StateUnavailableHere:
+			sel.Unavailable = append(sel.Unavailable, st.PackageID)
+		}
+	}
+	return sel
 }
 
 // PlanSelection is Plan for a selection with deselected items (the TUI
@@ -429,14 +495,14 @@ func (r *Run) Resolve(sel catalog.Selection) (catalog.DesiredSet, error) {
 // pre-flight then checks the newly selected items too.
 func (r *Run) PlanSelection(ctx context.Context, sel catalog.Selection) error {
 	cat := *r.res.Catalog
-	desired, err := catalog.ResolveSelection(cat, sel)
+	desired, err := catalog.ResolveSelection(cat, r.onThisMachine(sel))
 	if err != nil {
 		return asKind(failure.KindValidation, "resolving the profiles", err)
 	}
 	r.res.Desired = &desired
 	r.preflight(ctx, desired)
 	p, err := (&planning.Service{Backends: planningBackends(r.s.d.Backends), InstallerCommand: r.s.d.Installer.Command(ReviewInstallerPath)}).Build(ctx, planning.Input{
-		Catalog: cat, Desired: desired, Statuses: r.res.Scan.StatusMap(), Bootstrap: *r.res.Bootstrap})
+		Catalog: cat, Desired: desired, Statuses: r.res.Scan.StatusMap(), Bootstrap: *r.res.Bootstrap, NPMProblem: r.npmProblem})
 	r.res.Plan = &p
 	if err != nil {
 		return asKind(failure.KindOperation, "building the plan", err)
@@ -452,12 +518,12 @@ func planningBackends(bs map[catalog.BackendID]Backend) map[catalog.BackendID]pl
 	return out
 }
 
-// preflight checks the selected absent brew items for link conflicts and
+// preflight checks the selected absent items for link conflicts and
 // marks them conflict; an item that cannot be checked is marked
 // incomplete, so it is never planned.
 func (r *Run) preflight(ctx context.Context, desired catalog.DesiredSet) {
 	cat, sr := *r.res.Catalog, r.res.Scan
-	items := r.s.brewItems(cat, desired.SelectedIDs(), sr.StatusMap(), r.res.Bootstrap.Platform)
+	items := r.s.installItems(cat, desired.SelectedIDs(), sr.StatusMap(), r.res.Bootstrap.Platform)
 	cr := r.s.conflictService().CheckAll(ctx, items)
 	sr.ApplyConflicts(cr.Conflicts)
 	for i, st := range sr.Statuses {
@@ -469,9 +535,9 @@ func (r *Run) preflight(ctx context.Context, desired catalog.DesiredSet) {
 	}
 }
 
-// brewItems are the absent, offered, completely detected packages among
-// ids that a brew backend would install here.
-func (s *Session) brewItems(cat catalog.Catalog, ids []string, statuses map[string]ownership.PackageStatus, p platform.Platform) []conflicts.Item {
+// installItems are the absent, offered, completely detected packages among
+// ids that a backend would install here.
+func (s *Session) installItems(cat catalog.Catalog, ids []string, statuses map[string]ownership.PackageStatus, p platform.Platform) []conflicts.Item {
 	var items []conflicts.Item
 	for _, id := range ids {
 		st, ok := statuses[id]
@@ -480,7 +546,7 @@ func (s *Session) brewItems(cat catalog.Catalog, ids []string, statuses map[stri
 			continue
 		}
 		avail := catalog.SelectInstall(e, p, s.implemented())
-		if avail.Step != nil && avail.Step.Backend.IsBrew() {
+		if avail.Step != nil {
 			items = append(items, conflicts.Item{Entry: e, Step: *avail.Step})
 		}
 	}
@@ -554,12 +620,15 @@ func (rp *Replanner) AfterBootstrap(ctx context.Context, remaining plan.Plan) (e
 	}
 	env := bootstrap.ChildEnv(rep, s.d.BasePath)
 	s.d.Machine.Set(rep.Homebrew, env)
-	sr, err := s.scanner(rp.State).Run(ctx, scan.Input{Catalog: rp.Catalog, Env: s.scanEnv(ctx, rep), HoldsLock: true})
+	senv := s.scanEnv(ctx, rep)
+	sr, err := s.scanner(rp.State).Run(ctx, scan.Input{Catalog: rp.Catalog, Env: senv, HoldsLock: true})
 	if err != nil {
 		return execute.Replan{}, fmt.Errorf("scanning again: %w", err)
 	}
 	out := execute.Replan{Env: maps.Clone(env), Brew: rep.Homebrew.Path, Conflicts: map[string]*plan.Conflict{}, Incomplete: map[string]string{}}
 	statuses := sr.StatusMap()
+	problem := npmProblem(senv.NPMPrefix)
+	s.setNPMTarget(senv, statuses, problem)
 	var ids []string
 	for _, a := range remaining.Actions {
 		if a.PackageID == plan.HomebrewPackageID || slices.Contains(ids, a.PackageID) {
@@ -570,18 +639,30 @@ func (rp *Replanner) AfterBootstrap(ctx context.Context, remaining plan.Plan) (e
 		switch {
 		case !ok:
 			out.Incomplete[a.PackageID] = "not in the catalog"
-		case st.Present():
+		case st.Present() && !s.stillBeside(rp.Catalog, a.PackageID, st, rep.Platform, problem):
 			out.Present = append(out.Present, a.PackageID)
 		case st.Incomplete:
 			out.Incomplete[a.PackageID] = "a detector could not answer"
 		}
 	}
-	cr := s.conflictService().CheckAll(ctx, s.brewItems(rp.Catalog, ids, statuses, rep.Platform))
+	cr := s.conflictService().CheckAll(ctx, s.installItems(rp.Catalog, ids, statuses, rep.Platform))
 	maps.Copy(out.Conflicts, cr.Conflicts)
 	for id, reason := range cr.Failed {
 		out.Incomplete[id] = "conflict pre-flight: " + reason
 	}
 	return out, nil
+}
+
+// stillBeside reports whether a planned package that is present must still
+// be installed: its present copy falls short (or its npm cannot be used) and
+// the keg-only formula that goes next to it is not there yet.
+func (s *Session) stillBeside(cat catalog.Catalog, id string, st ownership.PackageStatus, p platform.Platform, problem string) bool {
+	if st.Satisfying && (id != catalog.NodePackageID || problem == "") {
+		return false
+	}
+	e, _ := cat.Entry(id)
+	avail := catalog.SelectInstall(e, p, s.implemented())
+	return avail.Step != nil && planning.KegMissing(st, *avail.Step)
 }
 
 // Machine is the Homebrew the adapters talk to. It changes when facman
@@ -592,6 +673,7 @@ type Machine struct {
 	brew      platform.HomebrewInfo
 	env       map[string]string
 	npmPrefix string
+	npmTarget string
 	// Home is the user's home directory.
 	Home string
 }
@@ -607,6 +689,20 @@ func (m *Machine) setNPMPrefix(p string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.npmPrefix = p
+}
+
+func (m *Machine) setNPMTarget(p string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.npmTarget = p
+}
+
+// NPMTarget returns the prefix an npm install will write to, or "" when it
+// is not known yet.
+func (m *Machine) NPMTarget() string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.npmTarget
 }
 
 // Brew returns where Homebrew is.

@@ -88,7 +88,8 @@ func (l Line) String() string {
 type Summary struct {
 	// Lines per package: actions in plan order, then exclusions.
 	Lines []Line
-	// NextSteps are the sign-in steps for installed packages that need one.
+	// NextSteps are the sign-in and first-run steps for installed packages
+	// that need one.
 	NextSteps []string
 	// ProfileLines are the lines to add to the shell profile.
 	ProfileLines []string
@@ -132,6 +133,11 @@ func Build(in Input) Summary {
 		}
 		if e, ok := in.Catalog.Entry(id); ok && e.SignInRequired {
 			s.NextSteps = append(s.NextSteps, signIn(e))
+		}
+		if e, ok := in.Catalog.Entry(id); ok && e.Service != nil {
+			if cmd, ok := e.Service.Raw["setup_cmd"].(string); ok && cmd != "" {
+				s.NextSteps = append(s.NextSteps, fmt.Sprintf("Set up %s: run %s (facman installs it but does not start it)", display(in.Catalog, id), cmd))
+			}
 		}
 		for _, r := range byPkg[id] {
 			if a, ok := in.Plan.Action(r.ActionID); ok && a.Kind == plan.ActionInstall {

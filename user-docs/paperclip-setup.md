@@ -2,6 +2,19 @@
 
 > **Status: planned for Increment 5.** This guide describes a designed feature that does not ship yet: `-ps`/`--paperclip-setup` exits 64 until then, with a message naming Increment 5. See [user-docs](README.md) for what ships today.
 
+## Install Paperclip today
+
+`facman` installs the `paperclipai` command as part of the `agentic-factory` profile, with Node.js 24 and npm first if the machine needs them. It does not start Paperclip. To set it up on this machine only:
+
+```bash
+paperclipai onboard          # wizard; it can also install the background service
+paperclipai run              # or run it in the foreground, on http://127.0.0.1:3100
+```
+
+If the shell cannot find `node`, add the `PATH` line that the Summary printed.
+
+## Load a company package (planned)
+
 Use a Paperclip setup to load a **company package** (the company, its agents, projects, skills and tasks) into a Paperclip instance that `facman` runs as a service.
 
 ## What Paperclip reads

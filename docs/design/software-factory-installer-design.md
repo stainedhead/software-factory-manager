@@ -1,6 +1,10 @@
-# Software Factory Installer: Design (v0.7 draft)
+# Software Factory Installer: Design (v0.8 draft)
 
-*Status: draft v0.7 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+*Status: draft v0.8 for review by J · 2026-12-27 · Binary name: `facman` (J, 2026-11-14)*
+
+*v0.8 changes (J, 2026-12-27): the Hermes desktop app joins the catalog as a separate option, default off, for Apple silicon Macs. The Hermes CLI stays on by default on every platform, and is left out where the app is selected or installed, through a new `provides` entry field (§2 row 1, §2a, §5).*
+
+*v0.8 addition (J, 2026-12-27): the npm backend ships ahead of the rest of Increment 2, so Paperclip installs. Node.js, which brings npm, is planned before it, also next to a Node that is too old (§4a). Running Paperclip as a managed service (§6a) and `-nop` (§7a) are still to come.*
 
 *v0.7 changes (J, 2026-12-27): OpenCode and OMP (oh-my-pi) join the catalog as optional agents, both default off (§2 rows 26 and 27). OMP is the first formula from a third-party tap. Install docs no longer name a release number, and `make doccheck` keeps it that way (§8).*
 
@@ -44,7 +48,7 @@ Researched 2026-11-14. "Cask" means a Homebrew cask (GUI app or prebuilt binary)
 
 | # | Requested | What it actually is (assumption flagged ⚠) | Recommended macOS source | Alternatives | Detection signals | Notes and risks |
 |---|---|---|---|---|---|---|
-| 1 | **hermes** | ⚠ **Hermes Agent** by Nous Research, an open-source agent CLI (`hermes`), plus an optional desktop app (`Hermes.app`) | **Formula** `hermes-agent` (homebrew-core; binaries `hermes`, `hermes-acp`, `hermes-agent`) | Vendor script `install.sh`; desktop DMG/ZIP (Apple Silicon only) | `hermes` on PATH, then resolve it: a `{brew_prefix}/Cellar/hermes-agent` path means brew, `~/.hermes/hermes-agent` plus `~/.local/bin/hermes` means script. Also `/Applications/Hermes.app`. | *Corrected 2026-11-14:* there **is** a core formula. The formula name is `hermes-agent`; bare `hermes` is not a formula. Bottles exist for Apple Silicon macOS and Linux x86_64/ARM64, but **not Intel Macs**, which would build from source (needs rust). It pulls a heavy dependency tree (python@3.14, node, ripgrep and others). On a brew install, upgrade with `brew upgrade` rather than `hermes update`, so the two update paths don't fight. Detection must tell a brew install from a script install and flag `duplicate` if both exist. |
+| 1 | **hermes** | ⚠ **Hermes Agent** by Nous Research, an open-source agent CLI (`hermes`), plus an optional desktop app (`Hermes Agent.app`, catalog ID `hermes-desktop`) that bundles its own agent, links its `hermes` into `~/.local/bin` when it starts, and shares the CLI's settings and sessions | **Formula** `hermes-agent` (homebrew-core; binaries `hermes`, `hermes-acp`, `hermes-agent`) | Vendor script `install.sh`; desktop app: **cask** `hermes-desktop` or DMG/ZIP (Apple silicon and macOS 13+ only) | `hermes` on PATH, then resolve it: a `{brew_prefix}/Cellar/hermes-agent` path means brew, `~/.hermes/hermes-agent` plus `~/.local/bin/hermes` means script. App: bundle `com.nousresearch.hermes-bundled`. | *v0.8 (J, 2026-12-27):* the app is a separate entry, **default off**; the CLI stays default on. The vendor builds no Intel Mac app, lists no Linux package yet (AppImages are built but unlisted), and [lists Homebrew installs of the CLI as unsupported](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/getting-started/platform-support.md). *Corrected 2026-11-14:* there **is** a core formula. The formula name is `hermes-agent`; bare `hermes` is not a formula. Bottles exist for Apple Silicon macOS and Linux x86_64/ARM64, but **not Intel Macs**, which would build from source (needs rust). It pulls a heavy dependency tree (python@3.14, node, ripgrep and others). On a brew install, upgrade with `brew upgrade` rather than `hermes update`, so the two update paths don't fight. Detection must tell a brew install from a script install and flag `duplicate` if both exist. |
 | 2 | **paperclip** | ⚠ **Paperclip** (paperclipai/paperclip), a self-hosted Node.js server and React UI for orchestrating teams of agents | **npm**: `npx paperclipai@<pin> onboard --yes`, or `npx paperclipai install` for the managed, updatable install | Docker image and Compose file in the repo | global `paperclipai`, `~/.paperclip/instances/default/`, port 3100 | **No Homebrew path** (re-checked 2026-11-14: no homebrew-core formula, no cask, no official tap; the official docs list only npx and Docker). The only desktop app is unofficial and community-maintained. It needs **Node ≥ 24.11** and pnpm (through corepack), so `node` becomes a dependency. It must **not run as root**, because embedded Postgres refuses to. Back up `~/.paperclip/.../secrets/master.key`, which encrypts every stored API key. It runs a server with embedded Postgres. **Decision (J, 2026-11-14): `facman` runs it as a managed service** (§6a). |
 | 3 | **orca** | ⚠ **Orca** by Stably AI, a desktop "agent development environment" that runs Claude Code, Codex and others in parallel worktrees, with a CLI | **Tap cask**: `brew install --cask stablyai/orca/orca` | DMG from orca.dev | `/Applications/Orca.app` (verify the bundle ID), `orca` CLI | **Trap:** bare `orca` in Homebrew is an **unrelated Plotly cask**. The manifest must use the full tap path. Using a third-party tap means `facman` must manage taps too. |
 | 4a | **Claude desktop** | Anthropic's Claude desktop app | **Cask** `claude` | DMG | `/Applications/Claude.app`, bundle `com.anthropic.claudefordesktop` | Updates itself (`auto_updates true`). Homebrew upgrades are a no-op unless forced. |
@@ -105,6 +109,7 @@ J's direction (2026-11-14) is to use Homebrew everywhere. Homebrew on Linux is T
 | oMLX | CLI cask | ✅ `omlx` (Apple silicon only) | ❌ | ❌ | Report it: it needs a Mac with Apple silicon |
 | Antigravity CLI (`agy`), replaces Gemini CLI | CLI cask | ✅ `antigravity-cli` | ✅ (x86_64, ARM64) | ✅ | — |
 | Hermes Agent | CLI formula | ✅ `hermes-agent` (Apple Silicon bottle; Intel builds from source) | ✅ `hermes-agent` (x86_64, ARM64) | ✅ same as Linux | — |
+| Hermes desktop app | GUI cask | ✅ `hermes-desktop` (Apple silicon only, macOS 13+) | ❌ no package listed yet | ⚠ install on **Windows host** (Windows 11 22H2+) | Linux: report it and point to the CLI |
 | OpenCode | CLI formula | ✅ `opencode` (Apple Silicon bottle; Intel builds from source) | ✅ `opencode` (x86_64, ARM64) | ✅ same as Linux | — |
 | OMP (oh-my-pi) | CLI tap formula | ✅ `can1357/tap/omp` | ✅ `can1357/tap/omp` (x86_64, ARM64) | ✅ same as Linux | — |
 | Paperclip | npm | ✅ npm | ✅ npm | ✅ npm | Server only, no GUI. Reached from a browser on the Windows host through WSL localhost forwarding. |
@@ -168,7 +173,7 @@ Decisions and gotchas:
 - **Python is off as a language, on for Hermes.** `hermes-agent` requires `python`, so the default profile installs Python 3.14 with `uv` and `ruff` as "needed by hermes-agent". The `hermes-agent` formula already depends on `python@3.14`, so this is the same interpreter.
 - **Goose is not a catalog entry.** J installs it with mise. Add `mise` (`--with mise`) and pin Goose and other per-factory tool versions in the factory's `mise.toml`.
 - **Build tools and linters cannot be unticked one by one.** They are hard `requires` of their language. Untick the language instead. A softer "companion" relation (on by default, untickable) is a possible later change (Q15).
-- **npm-only tools wait for Increment 2.** Every entry above has a Homebrew path today, so nothing in this section depends on the npm backend.
+- **No npm-only tools.** Every entry above has a Homebrew path, so nothing in this section depends on the npm backend.
 
 ---
 
@@ -312,7 +317,19 @@ On every launch, before the Scan screen, `facman` runs a **bootstrap check**. It
 - **TUI:** the sudo prompt is passed through to the terminal (`tea.ExecProcess`), so the password goes straight to `sudo`.
 - **`-cl`:** `facman` first checks `sudo -n true`. If that fails (no cached credential and no NOPASSWD rule), it **stops immediately with exit code 4** and tells the operator how to fix the image: pre-install Homebrew, or grant the build user NOPASSWD for the bootstrap. It never hangs on a prompt. Bootstrap is the one place where `-cl` may use sudo, and only when `bootstrap.allow_sudo: true` (default `true` for bootstrap, separate from `policy.allow_sudo` for package installs).
 
-**npm comes from the catalog's `node` entry** (`node@24` through brew, §2 row 15). There is no separate npm install. `node@24` is keg-only, so `facman` adds `$(brew --prefix node@24)/bin` to the PATH (never `brew link --force`; settled in v0.4). If a developer's nvm, fnm or Volta Node is ≥ 24.11, it satisfies the check as `foreign`, and npm packages are installed into it (Q5 still decides whether that is the long-term rule). Corepack/pnpm for Paperclip is enabled as part of Paperclip's own install.
+**npm comes from the catalog's `node` entry** (`node@24` through brew, §2 row 15). There is no separate npm install. `node@24` is keg-only, so `facman` adds `$(brew --prefix node@24)/bin` to the PATH (never `brew link --force`; settled in v0.4). If a developer's nvm, fnm or Volta Node is ≥ 24.11, it satisfies the check as `foreign`, and npm packages are installed into it (Q5 still decides whether that is the long-term rule). The published Paperclip package needs no pnpm.
+
+**The npm backend (built 2026-12-27).** Every package installed through npm lists `node` in its `requires`, so the plan installs Node first and npm comes with it. The command is always `npm install -g [--legacy-peer-deps] <package>`, never with sudo, and the plan check rejects any other npm command.
+
+| What is on the machine | What the plan does |
+|---|---|
+| No Node | `brew install node@24`, then the npm install |
+| Node ≥ 24.11 with a working npm | The npm install only, into that Node |
+| An older Node, a Node without npm, or an npm whose global folder the user cannot write to (a `.pkg` or OS Node) | `node@24` next to it, with a warning, then the npm install through the new npm. The existing Node is not changed. |
+
+The third row is the one case where a present package gets an install action. It is limited to a formula marked `keg_only`, which links nothing, that is not installed yet, and it happens only when a selected package needs it.
+
+Paperclip's step sets `legacy_peer_deps`. Checked on 2026-12-27 with Node 24.24.0, npm 11.21.3 and `paperclipai` 2026.1221.0 on Linux: a plain `npm install -g` exits 0 but leaves 16 dependency folders empty, and the server stops with `Cannot find module 'split2'`. With `--legacy-peer-deps` the install is complete and the server starts.
 
 **Shell environment.** A freshly installed Homebrew is not on PATH, so later steps (and later shells) can't find `brew`, `node` or anything installed with them.
 - **Within the run:** `facman` evaluates `brew shellenv` and applies it to its own environment and to every child process. This always happens.
@@ -403,14 +420,14 @@ packages:
       darwin:
         - backend: npm
           id: paperclipai
-          version: "x.y.z"             # pin; avoid @latest in labs
-          post_install: ["paperclipai onboard --yes"]   # never as root
+          legacy_peer_deps: true       # without it the global install is incomplete (§4a)
       linux:                           # wsl inherits
         - backend: npm
           id: paperclipai
-          version: "x.y.z"
+          legacy_peer_deps: true
     requires: [{ package: node, min_version: "24.11" }]
     service:                           # see §6a
+      setup_cmd: "paperclipai onboard" # shown in the Summary; never as root
       manager: auto                    # launchd (macOS) | systemd --user (Linux/WSL)
       install_cmd: "paperclipai service install"
       health: { http: "http://127.0.0.1:3100", timeout: 30s }
@@ -519,6 +536,7 @@ packages:
   - t3-code: { optional: true }
   - paperclip
   - hermes-agent
+  - hermes-desktop: { optional: true }           # Apple silicon Macs only
 policy:
   allow_unverified_scripts: false
   allow_adopt: true
@@ -528,7 +546,9 @@ The catalog and profiles live in **one git repo** owned by the platform team. `f
 
 **`advisory` entries (v0.5).** An entry marked `advisory: true` may have only `report` or `host-report` install steps. When it is missing, the entries that require it are planned anyway, and the plan carries one `advisory-missing` warning naming them with the entry's hint. A non-advisory requirement that is unavailable still excludes its dependents. The native toolchain is the only advisory entry (§2b).
 
-**`arch` (v0.6).** An entry can list the CPUs its install steps work on, for example `arch: [arm64]`. On another CPU it is `unavailable-here` with the reason. `report` steps are not affected. oMLX is the only entry that uses it (§2c).
+**`arch` (v0.6).** An entry can list the CPUs its install steps work on, for example `arch: [arm64]`. On another CPU it is `unavailable-here` with the reason. `report` steps are not affected. oMLX (§2c) and the Hermes desktop app (§2 row 1) use it.
+
+**`provides` (v0.8).** An entry can list packages it brings along. When it is selected and installable, or already present, they are left out unless named with `--with` or needed by another selected entry. `hermes-desktop` provides `hermes-agent`, because the app links its own `hermes` command.
 
 ---
 
@@ -978,7 +998,7 @@ Distribution: a signed and notarized universal macOS binary on GitHub Releases, 
 |---|---|
 | **0. Spike** | Detectors only (`facman scan --json`) run against 3–5 real lab Macs to validate provenance rules and find surprises (duplicates, nvm Node, Apple git). |
 | **1. MVP** | Startup bootstrap (§4a: CLT, Homebrew, shellenv, Node/npm), brew-formula and brew-cask backends, YAML catalog and profiles, SQLite inventory, TUI Scan → Plan → Review → Run → Summary, install only. |
-| **2. Manage** | Upgrade, uninstall, adopt, forget, drift; npm backend and the **service manager** (unlocks paperclip, §6a); headless parity; the `--no-paperclip` / `-nop` switch (§7a), since Paperclip is first installable here. |
+| **2. Manage** | Upgrade, uninstall, adopt, forget, drift; the **service manager** (runs paperclip, §6a); headless parity; the `--no-paperclip` / `-nop` switch (§7a). The npm backend, which makes Paperclip installable, shipped early (2026-12-27, §4a). |
 | **2b. Config lists + Linux CI** | Save configuration from the TUI, `facman config init/export/validate`, `apply -cl` with no prompts, `--check`/`--dry-run`, exit codes. **The Linux headless bootstrap lands here** (distro prerequisites, Linuxbrew, the root check), because `-cl` will mostly run on Linux CI. Pulled forward for J's build-machine use case. |
 | **3. Fleet** | Signed manifest repo pull, JSON export, MDM packaging. |
 | **4. Linux desktop + WSL** | Interactive Linux and WSL TUI polish, WSL host detection (report-only). The Linux headless bootstrap already arrived in 2b. Mostly free, because the brew and npm backends are shared. |
@@ -1099,7 +1119,7 @@ facman apply -cl configs/build-macos.facman.yaml --check   # fail the build if t
 
 ## Sources
 
-- Hermes Agent install: https://hermes-agent.nousresearch.com/docs/getting-started/installation · formula: https://formulae.brew.sh/formula/hermes-agent
+- Hermes Agent install: https://hermes-agent.nousresearch.com/docs/getting-started/installation · formula: https://formulae.brew.sh/formula/hermes-agent · app: https://hermesagent.com/desktop, cask `hermes-desktop` (Homebrew cask source)
 - Paperclip export/import: https://docs.paperclip.ing/guides/power/export-import · Hermes configuration: https://hermes-agent.nousresearch.com/docs/user-guide/configuration/ · Orca settings and CLI: https://orca.dev/docs/settings · https://orca.dev/docs/cli/reference
 - Paperclip: https://paperclip.ing/llms.txt · https://docs.paperclip.ing/guides/getting-started/installation · https://github.com/paperclipai/paperclip
 - Homebrew on Linux and WSL: https://docs.brew.sh/Support-Tiers · https://brew.sh/2026/06/11/homebrew-6.0.0/ · per-cask platform tables on formulae.brew.sh

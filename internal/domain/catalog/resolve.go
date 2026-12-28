@@ -27,6 +27,9 @@ type DesiredItem struct {
 	// RequiredBy lists the selected items that pulled this one in: the choice
 	// group for a picked member, or dependents through requires.
 	RequiredBy []string
+	// ProvidedBy names the package that brings this one along, when that
+	// is why it is not selected.
+	ProvidedBy string
 }
 
 // DesiredSet is the union of the selected profiles, in catalog order.
@@ -91,6 +94,10 @@ type Selection struct {
 	// deselected item stays in the set (Selected false) so callers can
 	// report it, and is selected again when a selected item requires it.
 	Without []string
+	// Present lists the packages already on this machine, and Unavailable
+	// those that cannot be installed on it. Both only decide whether an
+	// entry's Provides applies.
+	Present, Unavailable []string
 }
 
 // ResolveSelection is Resolve with deselections: Without is applied after
@@ -107,6 +114,7 @@ func ResolveSelection(c Catalog, sel Selection) (DesiredSet, error) {
 	}
 	r.applyWith(dedupe(sel.With))
 	r.applyWithout(dedupe(sel.Without))
+	r.applyProvides(sel)
 	r.expandSelections()
 	if len(r.problems) > 0 {
 		return DesiredSet{}, failure.Validation("cannot resolve profiles %s", strings.Join(names, ", ")).
@@ -220,6 +228,23 @@ func (r *resolver) applyWithout(without []string) {
 	}
 }
 
+// applyProvides deselects what a selected and installable, or already
+// present, package brings along. Naming the item with With keeps it.
+func (r *resolver) applyProvides(sel Selection) {
+	for _, e := range r.c.Entries {
+		it := r.items[e.ID]
+		coming := it != nil && it.Selected && !slices.Contains(sel.Unavailable, e.ID)
+		if !coming && !slices.Contains(sel.Present, e.ID) {
+			continue
+		}
+		for _, id := range e.Provides {
+			if p := r.items[id]; p != nil && !slices.Contains(sel.With, id) {
+				p.Selected, p.ProvidedBy = false, e.ID
+			}
+		}
+	}
+}
+
 func (r *resolver) groupWithMember(member string) *DesiredItem {
 	for _, e := range r.c.Entries {
 		if _, ok := e.Member(member); ok {
@@ -281,7 +306,7 @@ func (r *resolver) expandSelections() {
 				d.RequiredBy = append(d.RequiredBy, id)
 			}
 			if !d.Selected {
-				d.Selected = true
+				d.Selected, d.ProvidedBy = true, ""
 				queue = append(queue, dep)
 			}
 		}

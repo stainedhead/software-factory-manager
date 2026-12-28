@@ -132,6 +132,40 @@ func TestValidate(t *testing.T) {
 // Review FR-001b: no option from data reaches brew argv. Only --cask and
 // --formula on install and trust are allowed after the subcommand, and no
 // program gets any short or long form of --force or --overwrite.
+// The only npm command a plan may run is a global install of one registry
+// package.
+func TestValidateNPM(t *testing.T) {
+	tests := []struct {
+		args string
+		ok   bool
+	}{
+		{"install -g paperclipai", true},
+		{"install -g --legacy-peer-deps paperclipai", true},
+		{"install -g @scope/pkg@1.2.3", true},
+		{"install paperclipai", false},
+		{"install -g", false},
+		{"install -g --legacy-peer-deps", false},
+		{"uninstall -g paperclipai", false},
+		{"install -g a b", false},
+		{"install -g --ignore-scripts=false a", false},
+		{"install -g --force", false},
+		{"install -g ./local", false},
+		{"install -g https://example.com/x.tgz", false},
+		{"install -g git+ssh://example.com/x", false},
+		{"install -g user/repo", false},
+		{"install -g pkg@file:../x", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.args, func(t *testing.T) {
+			p := Plan{Actions: []Action{{ID: 1, Kind: ActionInstall, PackageID: "x",
+				Commands: []Command{{Argv: append([]string{"npm"}, strings.Fields(tt.args)...), Mutating: true}}}}}
+			if err := p.Validate(allAbsent); (err == nil) != tt.ok {
+				t.Errorf("Validate = %v, want ok %v", err, tt.ok)
+			}
+		})
+	}
+}
+
 func TestValidateOptions(t *testing.T) {
 	tests := []struct {
 		name string

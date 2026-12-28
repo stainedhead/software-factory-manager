@@ -33,6 +33,7 @@ packages:
     kind: gui
     platforms: [darwin]
     arch: [arm64]
+    provides: [zeta]
     sign_in_required: true
     detect:
       bundle_ids: [com.example.alpha]
@@ -88,6 +89,9 @@ func TestDecodeCatalog(t *testing.T) {
 	if !slices.Equal(a.Arch, []string{"arm64"}) || z.Arch != nil {
 		t.Errorf("arch = %v, %v; want arm64 only on alpha", a.Arch, z.Arch)
 	}
+	if !slices.Equal(a.Provides, []string{"zeta"}) {
+		t.Errorf("provides = %v, want zeta", a.Provides)
+	}
 	if z.Kind != catalog.KindCLI || z.Display != "Zeta" || z.VersionPolicy != catalog.PolicyTrack {
 		t.Errorf("zeta = %+v", z)
 	}
@@ -121,6 +125,17 @@ func TestDecodeCatalog(t *testing.T) {
 	}
 	if !g.IsChoice() || !g.SatisfiedByAnyPresent || !slices.Equal(g.Choice[0].HostOn, []platform.Key{platform.WSL}) {
 		t.Errorf("group = %+v", g)
+	}
+}
+
+func TestDecodeStepFlags(t *testing.T) {
+	_, entries, err := decodeCatalog("catalog.yaml", []byte("apiVersion: facman/v1\npackages:\n  a:\n    kind: cli\n    install:\n      darwin: [{ backend: brew-formula, id: a, keg_only: true }]\n      linux: [{ backend: npm, id: a, legacy_peer_deps: true }]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := entries[0].Install
+	if !in[platform.Darwin][0].KegOnly || !in[platform.Linux][0].LegacyPeerDeps {
+		t.Errorf("install = %+v", in)
 	}
 }
 

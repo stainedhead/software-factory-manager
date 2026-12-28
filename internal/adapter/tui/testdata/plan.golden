@@ -17,7 +17,7 @@ absent: missing, can be installed (4)
 conflict: a file is in the way (i for evidence) (1)
   [-] claude-code              conflict         /opt/homebrew/bin/claude held by orphan (dangling s…
 unavailable-here: not installable on this machine (1)
-  [-] paperclip                unavailable-here needs the npm backend (Increment 2)
+  [-] paperclip                unavailable-here needs the npm backend
 detection incomplete: never installed on top of the unknown (1)
   [-] awscli                   absent           detection incomplete: brew timed out after 10s
 foreign: installed by you, not by facman (never touched) (1)

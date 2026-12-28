@@ -20,7 +20,7 @@ type Caps struct {
 }
 
 // Backend builds the install actions for a catalog entry. Implemented by
-// adapter/brew (brew-formula, brew-cask).
+// adapter/brew (brew-formula, brew-cask) and adapter/npm (npm).
 type Backend interface {
 	ID() catalog.BackendID
 	// Available reports whether the backend can run here (brew located).

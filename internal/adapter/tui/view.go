@@ -686,7 +686,7 @@ func (m *Model) summaryBody() string {
 		}
 	}
 	if len(s.NextSteps) > 0 {
-		b.WriteString("\nNext steps (installed, sign-in required):\n")
+		b.WriteString("\nNext steps:\n")
 		for _, n := range s.NextSteps {
 			b.WriteString("  " + n + "\n")
 		}
